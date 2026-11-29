@@ -4,6 +4,7 @@
 //! storage, the Telegram client and the task engine. The Tauri crate around it
 //! is a thin layer that exposes this to the interface.
 
+pub mod accounts;
 pub mod storage;
 pub mod vault;
 

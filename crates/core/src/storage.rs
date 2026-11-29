@@ -10,6 +10,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
 use sqlx::{Row, SqlitePool};
 
+use crate::accounts::Accounts;
 use crate::vault::{KdfParams, Vault, VaultError, VaultHeader};
 
 static MIGRATIONS: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
@@ -72,10 +73,19 @@ impl Storage {
         Ok(Self { pool })
     }
 
+    pub(crate) fn pool(&self) -> &SqlitePool {
+        &self.pool
+    }
+
     /// Waits for in flight queries to finish. Skipping it loses nothing that
     /// was already committed, WAL replays the rest on the next open.
     pub async fn close(self) {
         self.pool.close().await;
+    }
+
+    /// The accounts table, as something you can query.
+    pub fn accounts(&self) -> Accounts<'_> {
+        Accounts::new(self)
     }
 
     /// Whether a master password has been set on this database.
