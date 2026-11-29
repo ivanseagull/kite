@@ -1,5 +1,6 @@
 //! The desktop app around `kite-core`.
 
+mod accounts;
 mod error;
 mod state;
 mod vault;
@@ -28,6 +29,10 @@ pub fn run() {
             vault::vault_create,
             vault::vault_unlock,
             vault::vault_lock,
+            accounts::account_list,
+            accounts::account_add,
+            accounts::account_remove,
+            accounts::account_set_proxy,
         ])
         .run(tauri::generate_context!())
         .expect("the app failed to start");

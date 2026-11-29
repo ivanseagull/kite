@@ -1,11 +1,24 @@
 //! One error type for everything the interface can be told.
 
+use kite_core::accounts::AccountError;
 use kite_core::storage::StorageError;
 use kite_core::vault::VaultError;
 use serde::ser::{Serialize, SerializeStruct, Serializer};
 
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
+    #[error("the vault is locked")]
+    Locked,
+    #[error("there is no account with id {0}")]
+    NotFound(i64),
+    #[error("an account named {0} is already added")]
+    DuplicateLabel(String),
+    #[error("the number {0} is already added")]
+    DuplicatePhone(String),
+    #[error("the label is empty")]
+    EmptyLabel,
+    #[error("{0} is not a phone number in international format")]
+    BadPhone(String),
     #[error("this database already holds a vault")]
     AlreadyInitialised,
     #[error("no vault has been created yet")]
@@ -19,6 +32,12 @@ pub enum AppError {
 impl AppError {
     fn kind(&self) -> &'static str {
         match self {
+            Self::Locked => "locked",
+            Self::NotFound(_) => "not_found",
+            Self::DuplicateLabel(_) => "duplicate_label",
+            Self::DuplicatePhone(_) => "duplicate_phone",
+            Self::EmptyLabel => "empty_label",
+            Self::BadPhone(_) => "bad_phone",
             Self::AlreadyInitialised => "already_initialised",
             Self::NotInitialised => "not_initialised",
             Self::WrongPassword => "wrong_password",
@@ -53,6 +72,21 @@ impl From<StorageError> for AppError {
             StorageError::AlreadyInitialised => Self::AlreadyInitialised,
             StorageError::NotInitialised => Self::NotInitialised,
             StorageError::Vault(error) => error.into(),
+            other => Self::Internal(other.to_string()),
+        }
+    }
+}
+
+impl From<AccountError> for AppError {
+    fn from(error: AccountError) -> Self {
+        match error {
+            AccountError::NotFound(id) => Self::NotFound(id),
+            AccountError::DuplicateLabel(label) => Self::DuplicateLabel(label),
+            AccountError::DuplicatePhone(phone) => Self::DuplicatePhone(phone),
+            AccountError::EmptyLabel => Self::EmptyLabel,
+            AccountError::BadPhone(phone) => Self::BadPhone(phone),
+            AccountError::Storage(error) => error.into(),
+            AccountError::Vault(error) => error.into(),
             other => Self::Internal(other.to_string()),
         }
     }
