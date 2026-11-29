@@ -165,7 +165,6 @@ impl From<ConnectError> for AppError {
         match error {
             ConnectError::NotSignedIn => Self::NotSignedIn,
             ConnectError::Account(error) => error.into(),
-            ConnectError::Credentials(error) => error.into(),
             other => Self::Internal(other.to_string()),
         }
     }

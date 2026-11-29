@@ -1,13 +1,13 @@
 //! Putting a connection together for an account that is already stored.
 //!
-//! Three pieces have to meet: the account row for the proxy, the credentials
-//! row for the api pair, and the vault for the session. Collecting them in one
-//! place keeps the interface from having to know the order.
+//! Two pieces have to meet: the account row for the proxy and the vault for
+//! the session. The api pair comes from the caller, because a packaged build
+//! carries its own and only a self built one reads it from the database.
 
 use crate::accounts::AccountError;
 use crate::auth::SignIn;
 use crate::client::{ConnectOptions, Connection};
-use crate::credentials::{ApiCredentials, CredentialsError};
+use crate::credentials::ApiCredentials;
 use crate::proxy::{Proxy, ProxyError};
 use crate::session::{SessionError, VaultSession};
 use crate::storage::Storage;
@@ -20,8 +20,6 @@ pub enum ConnectError {
     #[error(transparent)]
     Account(#[from] AccountError),
     #[error(transparent)]
-    Credentials(#[from] CredentialsError),
-    #[error(transparent)]
     Proxy(#[from] ProxyError),
     #[error(transparent)]
     Session(#[from] SessionError),
@@ -29,21 +27,29 @@ pub enum ConnectError {
 
 /// A sign in attempt on a fresh session. Whatever session the account had is
 /// left alone until the new one is stored.
-pub async fn sign_in(storage: &Storage, vault: &Vault, id: i64) -> Result<SignIn, ConnectError> {
-    let (connection, credentials) = open(storage, vault, id, VaultSession::new()).await?;
+pub async fn sign_in(
+    storage: &Storage,
+    id: i64,
+    credentials: &ApiCredentials,
+) -> Result<SignIn, ConnectError> {
+    let connection = open(storage, id, credentials, VaultSession::new()).await?;
     Ok(SignIn::new(connection, &credentials.api_hash))
 }
 
 /// A connection on the session this account signed in with earlier.
-pub async fn resume(storage: &Storage, vault: &Vault, id: i64) -> Result<Connection, ConnectError> {
+pub async fn resume(
+    storage: &Storage,
+    vault: &Vault,
+    id: i64,
+    credentials: &ApiCredentials,
+) -> Result<Connection, ConnectError> {
     let stored = storage
         .accounts()
         .session(vault, id)
         .await?
         .ok_or(ConnectError::NotSignedIn)?;
 
-    let (connection, _) = open(storage, vault, id, VaultSession::restore(&stored)?).await?;
-    Ok(connection)
+    open(storage, id, credentials, VaultSession::restore(&stored)?).await
 }
 
 /// Seals the session a connection has reached. Called after signing in, and
@@ -64,21 +70,18 @@ pub async fn store_session(
 
 async fn open(
     storage: &Storage,
-    vault: &Vault,
     id: i64,
+    credentials: &ApiCredentials,
     session: VaultSession,
-) -> Result<(Connection, ApiCredentials), ConnectError> {
+) -> Result<Connection, ConnectError> {
     let account = storage.accounts().get(id).await?;
-    let credentials = storage.credentials().get(vault).await?;
     let proxy = account.proxy.as_deref().map(Proxy::parse).transpose()?;
 
-    let connection = Connection::open(ConnectOptions {
+    Ok(Connection::open(ConnectOptions {
         api_id: credentials.api_id,
         session,
         proxy,
-    });
-
-    Ok((connection, credentials))
+    }))
 }
 
 #[cfg(test)]
@@ -86,6 +89,15 @@ mod tests {
     use super::*;
     use crate::accounts::NewAccount;
     use crate::vault::KdfParams;
+
+    const HASH: &str = "0123456789abcdef0123456789abcdef";
+
+    fn credentials() -> ApiCredentials {
+        ApiCredentials {
+            api_id: 123456,
+            api_hash: zeroize::Zeroizing::new(HASH.to_owned()),
+        }
+    }
 
     async fn fixture() -> (Storage, Vault, i64) {
         let storage = Storage::open_in_memory().await.unwrap();
@@ -98,11 +110,6 @@ mod tests {
                     parallelism: 1,
                 },
             )
-            .await
-            .unwrap();
-        storage
-            .credentials()
-            .set(&vault, 123456, "0123456789abcdef0123456789abcdef")
             .await
             .unwrap();
         let account = storage
@@ -120,9 +127,9 @@ mod tests {
 
     #[tokio::test]
     async fn signing_in_starts_on_a_fresh_session() {
-        let (storage, vault, id) = fixture().await;
+        let (storage, _, id) = fixture().await;
 
-        let attempt = sign_in(&storage, &vault, id).await.unwrap();
+        let attempt = sign_in(&storage, id, &credentials()).await.unwrap();
         attempt.cancel().await;
     }
 
@@ -131,7 +138,7 @@ mod tests {
         let (storage, vault, id) = fixture().await;
 
         assert!(matches!(
-            resume(&storage, &vault, id).await,
+            resume(&storage, &vault, id, &credentials()).await,
             Err(ConnectError::NotSignedIn)
         ));
     }
@@ -139,7 +146,7 @@ mod tests {
     #[tokio::test]
     async fn a_stored_session_comes_back_as_a_connection() {
         let (storage, vault, id) = fixture().await;
-        let attempt = sign_in(&storage, &vault, id).await.unwrap();
+        let attempt = sign_in(&storage, id, &credentials()).await.unwrap();
         attempt.cancel().await;
 
         // Stand in for a sign in, which the tests cannot reach without a
@@ -151,18 +158,18 @@ mod tests {
             .await
             .unwrap();
 
-        let connection = resume(&storage, &vault, id).await.unwrap();
+        let connection = resume(&storage, &vault, id, &credentials()).await.unwrap();
         connection.close().await;
     }
 
     #[tokio::test]
     async fn the_session_a_connection_reached_can_be_stored() {
         let (storage, vault, id) = fixture().await;
-        let attempt = sign_in(&storage, &vault, id).await.unwrap();
+        let attempt = sign_in(&storage, id, &credentials()).await.unwrap();
         attempt.cancel().await;
 
         let connection = Connection::open(ConnectOptions {
-            api_id: 123456,
+            api_id: credentials().api_id,
             session: VaultSession::new(),
             proxy: None,
         });
@@ -176,7 +183,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_proxy_that_does_not_parse_stops_before_connecting() {
-        let (storage, vault, id) = fixture().await;
+        let (storage, _, id) = fixture().await;
         storage
             .accounts()
             .set_proxy(id, Some("http://127.0.0.1:8080"))
@@ -184,17 +191,17 @@ mod tests {
             .unwrap();
 
         assert!(matches!(
-            sign_in(&storage, &vault, id).await,
+            sign_in(&storage, id, &credentials()).await,
             Err(ConnectError::Proxy(_))
         ));
     }
 
     #[tokio::test]
     async fn an_account_that_is_not_there_says_so() {
-        let (storage, vault, _) = fixture().await;
+        let (storage, _, _) = fixture().await;
 
         assert!(matches!(
-            sign_in(&storage, &vault, 404).await,
+            sign_in(&storage, 404, &credentials()).await,
             Err(ConnectError::Account(AccountError::NotFound(404)))
         ));
     }

@@ -10,6 +10,7 @@ use kite_core::connect;
 use tauri::State;
 use zeroize::Zeroizing;
 
+use crate::credentials;
 use crate::error::AppError;
 use crate::state::AppState;
 
@@ -21,14 +22,9 @@ pub async fn sign_in_start(state: State<'_, AppState>, id: i64) -> Result<Step, 
         previous.cancel().await;
     }
 
-    // The vault guard is dropped before the request goes out, so the rest of
-    // the app is not waiting on Telegram to answer.
-    let (account, mut attempt) = {
-        let vault = state.unlocked().await?;
-        let account = state.storage.accounts().get(id).await?;
-        let attempt = connect::sign_in(&state.storage, &vault, id).await?;
-        (account, attempt)
-    };
+    let credentials = credentials::resolve(&state).await?;
+    let account = state.storage.accounts().get(id).await?;
+    let mut attempt = connect::sign_in(&state.storage, id, &credentials).await?;
 
     match attempt.request_code(&account.phone).await {
         Ok(step) => {
