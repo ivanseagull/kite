@@ -2,8 +2,8 @@
 //! out.
 //!
 //! [`Account`] holds nothing secret, so listing accounts for the interface
-//! cannot leak anything. The api_hash and the session blob come out only
-//! through calls that take an unlocked [`Vault`].
+//! cannot leak anything. The session blob comes out only through a call that
+//! takes an unlocked [`Vault`].
 
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
@@ -34,13 +34,13 @@ pub enum AccountError {
 
 /// An account as the interface sees it. Carries no secret on purpose.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Account {
     pub id: i64,
     /// What the user calls this account. Unique, so it can be shown instead of
     /// the number.
     pub label: String,
     pub phone: String,
-    pub api_id: i32,
     /// SOCKS5 address this account connects through, if it has one.
     pub proxy: Option<String>,
     /// Whether a signed in session is stored. The session itself stays sealed.
@@ -54,8 +54,6 @@ pub struct Account {
 pub struct NewAccount {
     pub label: String,
     pub phone: String,
-    pub api_id: i32,
-    pub api_hash: String,
     pub proxy: Option<String>,
 }
 
@@ -69,26 +67,23 @@ impl<'a> Accounts<'a> {
         Self { storage }
     }
 
-    /// Adds an account and seals its api_hash. The session is filled in later,
-    /// once the account actually signs in.
-    pub async fn add(&self, vault: &Vault, new: NewAccount) -> Result<Account, AccountError> {
+    /// Adds an account. The session is filled in later, once it actually
+    /// signs in.
+    pub async fn add(&self, new: NewAccount) -> Result<Account, AccountError> {
         let label = new.label.trim().to_owned();
         if label.is_empty() {
             return Err(AccountError::EmptyLabel);
         }
         let phone = normalise_phone(&new.phone)?;
-        let api_hash = vault.seal(&context(&phone, "api_hash"), new.api_hash.as_bytes())?;
         let at = now();
 
         let row = sqlx::query(
-            "INSERT INTO accounts (label, phone, api_id, api_hash, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?)
+            "INSERT INTO accounts (label, phone, created_at, updated_at)
+             VALUES (?, ?, ?, ?)
              RETURNING id",
         )
         .bind(&label)
         .bind(&phone)
-        .bind(new.api_id)
-        .bind(api_hash)
         .bind(at)
         .bind(at)
         .fetch_one(self.storage.pool())
@@ -99,7 +94,6 @@ impl<'a> Accounts<'a> {
             id: row.try_get("id")?,
             label,
             phone,
-            api_id: new.api_id,
             proxy: None,
             has_session: false,
             created_at: at,
@@ -116,7 +110,7 @@ impl<'a> Accounts<'a> {
     /// Every account, oldest first, so the list does not reshuffle itself.
     pub async fn list(&self) -> Result<Vec<Account>, AccountError> {
         let rows = sqlx::query(
-            "SELECT id, label, phone, api_id, proxy, session IS NOT NULL AS has_session,
+            "SELECT id, label, phone, proxy, session IS NOT NULL AS has_session,
                     created_at, updated_at
              FROM accounts
              ORDER BY id",
@@ -129,7 +123,7 @@ impl<'a> Accounts<'a> {
 
     pub async fn get(&self, id: i64) -> Result<Account, AccountError> {
         let row = sqlx::query(
-            "SELECT id, label, phone, api_id, proxy, session IS NOT NULL AS has_session,
+            "SELECT id, label, phone, proxy, session IS NOT NULL AS has_session,
                     created_at, updated_at
              FROM accounts
              WHERE id = ?",
@@ -163,27 +157,6 @@ impl<'a> Accounts<'a> {
             .rows_affected();
 
         touched(updated, id)
-    }
-
-    /// Unseals the api_hash. The caller gets a copy that wipes itself.
-    pub async fn api_hash(
-        &self,
-        vault: &Vault,
-        id: i64,
-    ) -> Result<Zeroizing<String>, AccountError> {
-        let account = self.get(id).await?;
-        let sealed: Vec<u8> = sqlx::query("SELECT api_hash FROM accounts WHERE id = ?")
-            .bind(id)
-            .fetch_one(self.storage.pool())
-            .await?
-            .try_get("api_hash")?;
-
-        let opened = vault.open(&context(&account.phone, "api_hash"), &sealed)?;
-        // The api_hash is hex from my.telegram.org, so it is always valid utf8
-        // unless the row was tampered with, and then decryption fails first.
-        Ok(Zeroizing::new(
-            String::from_utf8_lossy(opened.as_slice()).into_owned(),
-        ))
     }
 
     /// The stored session, or `None` if the account has not signed in.
@@ -250,7 +223,6 @@ fn read_account(row: &sqlx::sqlite::SqliteRow) -> Result<Account, AccountError> 
         id: row.try_get("id")?,
         label: row.try_get("label")?,
         phone: row.try_get("phone")?,
-        api_id: row.try_get("api_id")?,
         proxy: row.try_get("proxy")?,
         has_session: row.try_get::<i64, _>("has_session")? != 0,
         created_at: row.try_get("created_at")?,
@@ -322,18 +294,16 @@ mod tests {
         NewAccount {
             label: label.to_owned(),
             phone: phone.to_owned(),
-            api_id: 123456,
-            api_hash: "0123456789abcdef0123456789abcdef".to_owned(),
             proxy: None,
         }
     }
 
     #[tokio::test]
     async fn an_added_account_shows_up_in_the_list() {
-        let (storage, vault) = fixture().await;
+        let (storage, _) = fixture().await;
         let added = storage
             .accounts()
-            .add(&vault, new_account("work", "+16505550100"))
+            .add(new_account("work", "+16505550100"))
             .await
             .unwrap();
 
@@ -346,53 +316,24 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_api_hash_comes_back_through_the_vault() {
-        let (storage, vault) = fixture().await;
-        let added = storage
-            .accounts()
-            .add(&vault, new_account("work", "+16505550100"))
-            .await
-            .unwrap();
-
-        let hash = storage.accounts().api_hash(&vault, added.id).await.unwrap();
-        assert_eq!(hash.as_str(), "0123456789abcdef0123456789abcdef");
-    }
-
-    #[tokio::test]
-    async fn the_api_hash_is_not_stored_in_the_clear() {
-        let (storage, vault) = fixture().await;
-        let added = storage
-            .accounts()
-            .add(&vault, new_account("work", "+16505550100"))
-            .await
-            .unwrap();
-
-        let stored: Vec<u8> = sqlx::query("SELECT api_hash FROM accounts WHERE id = ?")
-            .bind(added.id)
-            .fetch_one(storage.pool())
-            .await
-            .unwrap()
-            .try_get("api_hash")
-            .unwrap();
-
-        assert!(!stored.windows(8).any(|w| w == b"01234567"));
-    }
-
-    #[tokio::test]
     async fn a_secret_moved_to_another_account_does_not_open() {
         let (storage, vault) = fixture().await;
         let accounts = storage.accounts();
         let first = accounts
-            .add(&vault, new_account("work", "+16505550100"))
+            .add(new_account("work", "+16505550100"))
             .await
             .unwrap();
         let second = accounts
-            .add(&vault, new_account("spare", "+16505550101"))
+            .add(new_account("spare", "+16505550101"))
+            .await
+            .unwrap();
+        accounts
+            .set_session(&vault, first.id, b"mtproto session")
             .await
             .unwrap();
 
         sqlx::query(
-            "UPDATE accounts SET api_hash = (SELECT api_hash FROM accounts WHERE id = ?)
+            "UPDATE accounts SET session = (SELECT session FROM accounts WHERE id = ?)
              WHERE id = ?",
         )
         .bind(first.id)
@@ -402,40 +343,38 @@ mod tests {
         .unwrap();
 
         assert!(matches!(
-            accounts.api_hash(&vault, second.id).await,
+            accounts.session(&vault, second.id).await,
             Err(AccountError::Vault(VaultError::Decrypt))
         ));
     }
 
     #[tokio::test]
     async fn the_same_label_is_refused() {
-        let (storage, vault) = fixture().await;
+        let (storage, _) = fixture().await;
         let accounts = storage.accounts();
         accounts
-            .add(&vault, new_account("work", "+16505550100"))
+            .add(new_account("work", "+16505550100"))
             .await
             .unwrap();
 
         assert!(matches!(
-            accounts
-                .add(&vault, new_account("work", "+16505550101"))
-                .await,
+            accounts.add(new_account("work", "+16505550101")).await,
             Err(AccountError::DuplicateLabel(_))
         ));
     }
 
     #[tokio::test]
     async fn the_same_number_is_refused_under_another_label() {
-        let (storage, vault) = fixture().await;
+        let (storage, _) = fixture().await;
         let accounts = storage.accounts();
         accounts
-            .add(&vault, new_account("work", "+1 650 555 0100"))
+            .add(new_account("work", "+1 650 555 0100"))
             .await
             .unwrap();
 
         assert!(matches!(
             accounts
-                .add(&vault, new_account("spare", "+1 (650) 555-0100"))
+                .add(new_account("spare", "+1 (650) 555-0100"))
                 .await,
             Err(AccountError::DuplicatePhone(_))
         ));
@@ -443,10 +382,10 @@ mod tests {
 
     #[tokio::test]
     async fn phone_numbers_are_stored_one_way() {
-        let (storage, vault) = fixture().await;
+        let (storage, _) = fixture().await;
         let added = storage
             .accounts()
-            .add(&vault, new_account("work", "+1 (650) 555-0100"))
+            .add(new_account("work", "+1 (650) 555-0100"))
             .await
             .unwrap();
 
@@ -455,25 +394,22 @@ mod tests {
 
     #[tokio::test]
     async fn something_that_is_not_a_number_is_refused() {
-        let (storage, vault) = fixture().await;
+        let (storage, _) = fixture().await;
 
         assert!(matches!(
-            storage
-                .accounts()
-                .add(&vault, new_account("work", "650"))
-                .await,
+            storage.accounts().add(new_account("work", "650")).await,
             Err(AccountError::BadPhone(_))
         ));
     }
 
     #[tokio::test]
     async fn an_empty_label_is_refused() {
-        let (storage, vault) = fixture().await;
+        let (storage, _) = fixture().await;
 
         assert!(matches!(
             storage
                 .accounts()
-                .add(&vault, new_account("   ", "+16505550100"))
+                .add(new_account("   ", "+16505550100"))
                 .await,
             Err(AccountError::EmptyLabel)
         ));
@@ -484,7 +420,7 @@ mod tests {
         let (storage, vault) = fixture().await;
         let accounts = storage.accounts();
         let added = accounts
-            .add(&vault, new_account("work", "+16505550100"))
+            .add(new_account("work", "+16505550100"))
             .await
             .unwrap();
 
@@ -505,7 +441,7 @@ mod tests {
         let (storage, vault) = fixture().await;
         let accounts = storage.accounts();
         let added = accounts
-            .add(&vault, new_account("work", "+16505550100"))
+            .add(new_account("work", "+16505550100"))
             .await
             .unwrap();
         accounts
@@ -521,10 +457,10 @@ mod tests {
 
     #[tokio::test]
     async fn a_proxy_can_be_set_and_cleared() {
-        let (storage, vault) = fixture().await;
+        let (storage, _) = fixture().await;
         let accounts = storage.accounts();
         let added = accounts
-            .add(&vault, new_account("work", "+16505550100"))
+            .add(new_account("work", "+16505550100"))
             .await
             .unwrap();
 
@@ -543,10 +479,10 @@ mod tests {
 
     #[tokio::test]
     async fn a_removed_account_is_gone() {
-        let (storage, vault) = fixture().await;
+        let (storage, _) = fixture().await;
         let accounts = storage.accounts();
         let added = accounts
-            .add(&vault, new_account("work", "+16505550100"))
+            .add(new_account("work", "+16505550100"))
             .await
             .unwrap();
 

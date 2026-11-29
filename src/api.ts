@@ -1,0 +1,81 @@
+// The only place that knows command names. Everything else calls these.
+
+import { invoke } from '@tauri-apps/api/core'
+
+export type VaultState = 'missing' | 'locked' | 'unlocked'
+
+export type ErrorKind =
+  | 'locked'
+  | 'no_credentials'
+  | 'bad_api_id'
+  | 'bad_api_hash'
+  | 'not_found'
+  | 'duplicate_label'
+  | 'duplicate_phone'
+  | 'empty_label'
+  | 'bad_phone'
+  | 'already_initialised'
+  | 'not_initialised'
+  | 'wrong_password'
+  | 'internal'
+
+export type Account = {
+  id: number
+  label: string
+  phone: string
+  proxy: string | null
+  hasSession: boolean
+  createdAt: number
+  updatedAt: number
+}
+
+export type NewAccount = {
+  label: string
+  phone: string
+  proxy: string | null
+}
+
+export class ApiError extends Error {
+  readonly kind: ErrorKind
+
+  constructor(kind: ErrorKind, message: string) {
+    super(message)
+    this.name = 'ApiError'
+    this.kind = kind
+  }
+}
+
+function isAppError(value: unknown): value is { kind: ErrorKind; message: string } {
+  return typeof value === 'object' && value !== null && 'kind' in value && 'message' in value
+}
+
+// What to show when a call fails.
+export function message(failure: unknown): string {
+  return failure instanceof ApiError ? failure.message : String(failure)
+}
+
+async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  try {
+    return await invoke<T>(command, args)
+  } catch (failure) {
+    if (isAppError(failure)) throw new ApiError(failure.kind, failure.message)
+    throw new ApiError('internal', String(failure))
+  }
+}
+
+export const api = {
+  vaultState: () => call<VaultState>('vault_state'),
+  vaultCreate: (password: string) => call<void>('vault_create', { password }),
+  vaultUnlock: (password: string) => call<void>('vault_unlock', { password }),
+  vaultLock: () => call<void>('vault_lock'),
+
+  credentialsReady: () => call<boolean>('credentials_ready'),
+  credentialsSet: (apiId: number, apiHash: string) =>
+    call<void>('credentials_set', { apiId, apiHash }),
+
+  accountList: () => call<Account[]>('account_list'),
+  accountAdd: (account: NewAccount) => call<Account>('account_add', { ...account }),
+  accountRemove: (id: number) => call<void>('account_remove', { id }),
+  accountSetProxy: (id: number, proxy: string | null) =>
+    call<void>('account_set_proxy', { id, proxy }),
+}

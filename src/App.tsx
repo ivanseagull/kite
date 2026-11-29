@@ -1,21 +1,53 @@
-import { invoke } from '@tauri-apps/api/core'
 import { useEffect, useState } from 'react'
 
-export default function App() {
-  const [version, setVersion] = useState<string | null>(null)
+import Accounts from './Accounts'
+import Credentials from './Credentials'
+import Unlock from './Unlock'
+import { type VaultState, api } from './api'
 
-  // Round trip to the Rust side, so a broken bridge shows up immediately.
+export default function App() {
+  const [vault, setVault] = useState<VaultState | null>(null)
+  const [credentials, setCredentials] = useState<boolean | null>(null)
+
+  // The vault decides the whole screen: ask for a new password, ask for the
+  // existing one, or go on to the accounts.
   useEffect(() => {
-    invoke<string>('version')
-      .then(setVersion)
-      .catch(() => setVersion(null))
+    api
+      .vaultState()
+      .then(setVault)
+      .catch(() => setVault(null))
   }, [])
 
+  // Asking takes an unlocked vault, so this waits for one.
+  useEffect(() => {
+    if (vault !== 'unlocked') return
+    api
+      .credentialsReady()
+      .then(setCredentials)
+      .catch(() => setCredentials(false))
+  }, [vault])
+
+  function lock() {
+    setVault('locked')
+    setCredentials(null)
+  }
+
+  if (vault === null) return <Starting />
+
+  if (vault !== 'unlocked') {
+    return <Unlock creating={vault === 'missing'} onUnlocked={() => setVault('unlocked')} />
+  }
+
+  if (credentials === null) return <Starting />
+  if (!credentials) return <Credentials onReady={() => setCredentials(true)} />
+
+  return <Accounts onLocked={lock} />
+}
+
+function Starting() {
   return (
-    <main className="shell">
-      <h1>Kite</h1>
-      <p className="tagline">Many Telegram accounts in one desktop app.</p>
-      <p className="version">{version ? `v${version}` : 'not connected to the core'}</p>
+    <main className="gate">
+      <p className="muted">Starting</p>
     </main>
   )
 }
