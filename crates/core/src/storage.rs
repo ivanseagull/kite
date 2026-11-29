@@ -11,6 +11,7 @@ use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, S
 use sqlx::{Row, SqlitePool};
 
 use crate::accounts::Accounts;
+use crate::credentials::Credentials;
 use crate::vault::{KdfParams, Vault, VaultError, VaultHeader};
 
 static MIGRATIONS: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
@@ -86,6 +87,10 @@ impl Storage {
     /// The accounts table, as something you can query.
     pub fn accounts(&self) -> Accounts<'_> {
         Accounts::new(self)
+    }
+
+    pub fn credentials(&self) -> Credentials<'_> {
+        Credentials::new(self)
     }
 
     /// Whether a master password has been set on this database.

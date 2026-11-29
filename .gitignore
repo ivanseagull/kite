@@ -5,4 +5,9 @@ target/
 # Written by tauri-build on every compile.
 src-tauri/gen/schemas/
 
+# The api_id and api_hash belong in the environment, never in the repo.
+.env
+.env.*
+!.env.example
+
 .DS_Store

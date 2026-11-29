@@ -17,20 +17,16 @@ pub async fn account_add(
     state: State<'_, AppState>,
     label: String,
     phone: String,
-    api_id: i32,
-    api_hash: String,
     proxy: Option<String>,
 ) -> Result<Account, AppError> {
+    state.ensure_unlocked().await?;
     let new = NewAccount {
         label,
         phone,
-        api_id,
-        api_hash,
         proxy,
     };
 
-    let vault = state.unlocked().await?;
-    Ok(state.storage.accounts().add(&vault, new).await?)
+    Ok(state.storage.accounts().add(new).await?)
 }
 
 #[tauri::command]

@@ -1,6 +1,7 @@
 //! One error type for everything the interface can be told.
 
 use kite_core::accounts::AccountError;
+use kite_core::credentials::CredentialsError;
 use kite_core::storage::StorageError;
 use kite_core::vault::VaultError;
 use serde::ser::{Serialize, SerializeStruct, Serializer};
@@ -15,6 +16,12 @@ pub enum AppError {
     DuplicateLabel(String),
     #[error("the number {0} is already added")]
     DuplicatePhone(String),
+    #[error("no api credentials have been set")]
+    NoCredentials,
+    #[error("the api_id must be a positive number")]
+    BadApiId,
+    #[error("the api_hash is not 32 hex characters")]
+    BadApiHash,
     #[error("the label is empty")]
     EmptyLabel,
     #[error("{0} is not a phone number in international format")]
@@ -36,6 +43,9 @@ impl AppError {
             Self::NotFound(_) => "not_found",
             Self::DuplicateLabel(_) => "duplicate_label",
             Self::DuplicatePhone(_) => "duplicate_phone",
+            Self::NoCredentials => "no_credentials",
+            Self::BadApiId => "bad_api_id",
+            Self::BadApiHash => "bad_api_hash",
             Self::EmptyLabel => "empty_label",
             Self::BadPhone(_) => "bad_phone",
             Self::AlreadyInitialised => "already_initialised",
@@ -87,6 +97,19 @@ impl From<AccountError> for AppError {
             AccountError::BadPhone(phone) => Self::BadPhone(phone),
             AccountError::Storage(error) => error.into(),
             AccountError::Vault(error) => error.into(),
+            other => Self::Internal(other.to_string()),
+        }
+    }
+}
+
+impl From<CredentialsError> for AppError {
+    fn from(error: CredentialsError) -> Self {
+        match error {
+            CredentialsError::Missing => Self::NoCredentials,
+            CredentialsError::BadApiId => Self::BadApiId,
+            CredentialsError::BadApiHash => Self::BadApiHash,
+            CredentialsError::Storage(error) => error.into(),
+            CredentialsError::Vault(error) => error.into(),
             other => Self::Internal(other.to_string()),
         }
     }
