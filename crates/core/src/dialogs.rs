@@ -5,27 +5,17 @@
 //! it back into something Telegram accepts needs the access hash, and that
 //! stays in the session where it belongs.
 
-use grammers_client::sender::RpcError;
-use grammers_client::{InvocationError, tl};
+use grammers_client::peer::Peer;
+use grammers_client::tl;
 use grammers_session::Session;
 use grammers_session::types::{PeerId, PeerRef};
 use serde::Serialize;
 
 use crate::client::Connection;
-use grammers_client::peer::Peer;
+use crate::telegram::TelegramError;
 
 /// How much of the last message the list shows.
 const PREVIEW: usize = 120;
-
-#[derive(Debug, thiserror::Error)]
-pub enum DialogError {
-    #[error("too many requests, wait {0} seconds")]
-    FloodWait(u32),
-    #[error("this account does not know chat {0}")]
-    UnknownChat(i64),
-    #[error("telegram said: {0}")]
-    Telegram(String),
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -56,7 +46,7 @@ pub struct Preview {
 }
 
 /// The most recent chats, newest first, as Telegram orders them.
-pub async fn list(connection: &Connection, limit: usize) -> Result<Vec<Chat>, DialogError> {
+pub async fn list(connection: &Connection, limit: usize) -> Result<Vec<Chat>, TelegramError> {
     let mut chats = Vec::new();
     let mut dialogs = connection.client().iter_dialogs();
 
@@ -84,8 +74,8 @@ pub async fn list(connection: &Connection, limit: usize) -> Result<Vec<Chat>, Di
 /// Turns the number the interface hands back into something Telegram accepts.
 /// Only chats this account has already seen can be resolved, which is the
 /// point: the access hash is per account.
-pub async fn peer_ref(connection: &Connection, id: i64) -> Result<PeerRef, DialogError> {
-    let peer = PeerId::from_bot_api_dialog_id(id).ok_or(DialogError::UnknownChat(id))?;
+pub async fn peer_ref(connection: &Connection, id: i64) -> Result<PeerRef, TelegramError> {
+    let peer = PeerId::from_bot_api_dialog_id(id).ok_or(TelegramError::UnknownChat(id))?;
 
     connection
         .session()
@@ -93,7 +83,7 @@ pub async fn peer_ref(connection: &Connection, id: i64) -> Result<PeerRef, Dialo
         .await
         .ok()
         .flatten()
-        .ok_or(DialogError::UnknownChat(id))
+        .ok_or(TelegramError::UnknownChat(id))
 }
 
 fn kind_of(peer: &Peer) -> ChatKind {
@@ -119,24 +109,6 @@ fn preview(text: &str) -> String {
     match single_line.char_indices().nth(PREVIEW) {
         None => single_line,
         Some((cut, _)) => format!("{}...", &single_line[..cut]),
-    }
-}
-
-impl From<InvocationError> for DialogError {
-    fn from(error: InvocationError) -> Self {
-        match error {
-            InvocationError::Rpc(error) => error.into(),
-            other => Self::Telegram(other.to_string()),
-        }
-    }
-}
-
-impl From<RpcError> for DialogError {
-    fn from(error: RpcError) -> Self {
-        match (error.code, error.name.as_str()) {
-            (420, _) => Self::FloodWait(error.value.unwrap_or_default()),
-            (code, name) => Self::Telegram(format!("{name} ({code})")),
-        }
     }
 }
 
@@ -174,20 +146,5 @@ mod tests {
     #[test]
     fn a_number_that_is_not_a_chat_is_refused() {
         assert_eq!(PeerId::from_bot_api_dialog_id(0), None);
-    }
-
-    #[test]
-    fn a_flood_wait_keeps_its_duration() {
-        let error = RpcError {
-            code: 420,
-            name: "FLOOD_WAIT".to_owned(),
-            value: Some(30),
-            caused_by: None,
-        };
-
-        assert!(matches!(
-            DialogError::from(error),
-            DialogError::FloodWait(30)
-        ));
     }
 }
