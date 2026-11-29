@@ -7,6 +7,7 @@
 pub mod accounts;
 pub mod auth;
 pub mod client;
+pub mod connect;
 pub mod credentials;
 pub mod proxy;
 pub mod session;

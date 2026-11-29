@@ -136,6 +136,12 @@ impl SignIn {
         Ok((self.connection, snapshot))
     }
 
+    /// Gives up on this attempt and closes the connection behind it. Dropping
+    /// a sign in would leave the background task running instead.
+    pub async fn cancel(self) {
+        self.connection.close().await;
+    }
+
     fn client(&self) -> &Client {
         self.connection.client()
     }
