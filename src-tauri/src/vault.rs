@@ -48,6 +48,11 @@ pub async fn vault_unlock(state: State<'_, AppState>, password: String) -> Resul
 
 #[tauri::command]
 pub async fn vault_lock(state: State<'_, AppState>) -> Result<(), AppError> {
+    let attempts = std::mem::take(&mut *state.sign_ins.lock().await);
+    for (_, attempt) in attempts {
+        attempt.cancel().await;
+    }
+
     state.vault.lock().await.take();
     Ok(())
 }

@@ -8,6 +8,7 @@
 use grammers_client::client::{LoginToken, PasswordToken, SignInError};
 use grammers_client::sender::RpcError;
 use grammers_client::{Client, InvocationError};
+use serde::Serialize;
 use zeroize::Zeroizing;
 
 use crate::client::Connection;
@@ -38,7 +39,8 @@ pub enum AuthError {
 }
 
 /// What the interface has to ask for next.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "step", rename_all = "snake_case")]
 pub enum Step {
     Code,
     /// The account has 2FA on. The hint is whatever the user wrote when they

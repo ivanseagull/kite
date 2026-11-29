@@ -1,6 +1,7 @@
 //! The desktop app around `kite-core`.
 
 mod accounts;
+mod auth;
 mod credentials;
 mod error;
 mod state;
@@ -33,9 +34,14 @@ pub fn run() {
             accounts::account_list,
             accounts::account_add,
             accounts::account_remove,
+            accounts::account_sign_out,
             accounts::account_set_proxy,
             credentials::credentials_ready,
             credentials::credentials_set,
+            auth::sign_in_start,
+            auth::sign_in_code,
+            auth::sign_in_password,
+            auth::sign_in_cancel,
         ])
         .run(tauri::generate_context!())
         .expect("the app failed to start");
