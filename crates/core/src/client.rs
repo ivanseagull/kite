@@ -89,6 +89,12 @@ impl Connection {
         self.updates.take()
     }
 
+    /// Closes the sockets and leaves the background task to notice. For when
+    /// the connection is shared and cannot be consumed.
+    pub fn disconnect(&self) {
+        self.client.disconnect();
+    }
+
     /// Closes the sockets and waits for the background task to finish.
     pub async fn close(self) {
         self.client.disconnect();

@@ -33,6 +33,8 @@ pub struct Chat {
     pub kind: ChatKind,
     pub name: String,
     pub unread: i32,
+    /// Telegram keeps pinned chats at the top of the list, and so do we.
+    pub pinned: bool,
     pub last_message: Option<Preview>,
 }
 
@@ -60,6 +62,7 @@ pub async fn list(connection: &Connection, limit: usize) -> Result<Vec<Chat>, Te
             kind: kind_of(dialog.peer()),
             name: dialog.peer().name().unwrap_or_default().to_owned(),
             unread: unread_of(&dialog.raw),
+            pinned: pinned_of(&dialog.raw),
             last_message: dialog.last_message.as_ref().map(|message| Preview {
                 text: preview(message.text()),
                 date: message.date().as_second(),
@@ -99,6 +102,13 @@ fn unread_of(dialog: &tl::enums::Dialog) -> i32 {
     match dialog {
         tl::enums::Dialog::Dialog(dialog) => dialog.unread_count,
         _ => 0,
+    }
+}
+
+fn pinned_of(dialog: &tl::enums::Dialog) -> bool {
+    match dialog {
+        tl::enums::Dialog::Dialog(dialog) => dialog.pinned,
+        _ => false,
     }
 }
 

@@ -2,6 +2,7 @@
 
 mod accounts;
 mod auth;
+mod chats;
 mod credentials;
 mod error;
 mod state;
@@ -42,6 +43,10 @@ pub fn run() {
             auth::sign_in_code,
             auth::sign_in_password,
             auth::sign_in_cancel,
+            chats::chat_list,
+            chats::chat_history,
+            chats::chat_send,
+            chats::account_disconnect,
         ])
         .run(tauri::generate_context!())
         .expect("the app failed to start");

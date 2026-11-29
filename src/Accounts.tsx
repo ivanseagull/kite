@@ -6,9 +6,10 @@ import { type Account, api, message } from './api'
 
 type Props = {
   onLocked: () => void
+  onOpen: (account: Account) => void
 }
 
-export default function Accounts({ onLocked }: Props) {
+export default function Accounts({ onLocked, onOpen }: Props) {
   const [accounts, setAccounts] = useState<Account[] | null>(null)
   const [signingIn, setSigningIn] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -83,9 +84,14 @@ export default function Accounts({ onLocked }: Props) {
 
                 <span className="actions">
                   {account.hasSession ? (
-                    <button type="button" className="quiet" onClick={() => signOut(account.id)}>
-                      Sign out
-                    </button>
+                    <>
+                      <button type="button" onClick={() => onOpen(account)}>
+                        Open
+                      </button>
+                      <button type="button" className="quiet" onClick={() => signOut(account.id)}>
+                        Sign out
+                      </button>
+                    </>
                   ) : (
                     <button
                       type="button"
