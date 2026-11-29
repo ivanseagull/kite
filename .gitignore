@@ -1,0 +1,8 @@
+node_modules/
+dist/
+target/
+
+# Written by tauri-build on every compile.
+src-tauri/gen/schemas/
+
+.DS_Store

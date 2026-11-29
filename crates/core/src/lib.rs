@@ -1,0 +1,19 @@
+//! Domain logic for Kite.
+//!
+//! Everything that does not need a window lives here: the vault, account
+//! storage, the Telegram client and the task engine. The Tauri crate around it
+//! is a thin layer that exposes this to the interface.
+
+/// The version the app reports, taken from the crate manifest.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn version_matches_the_manifest() {
+        assert_eq!(VERSION, env!("CARGO_PKG_VERSION"));
+        assert!(VERSION.starts_with("0."));
+    }
+}
