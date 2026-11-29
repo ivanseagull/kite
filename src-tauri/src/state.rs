@@ -4,8 +4,10 @@
 //! when a password unlocks it and goes away when the app locks again.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use kite_core::auth::SignIn;
+use kite_core::client::Connection;
 use kite_core::storage::Storage;
 use kite_core::vault::Vault;
 use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard};
@@ -17,6 +19,9 @@ pub struct AppState {
     pub vault: Mutex<Option<Vault>>,
     /// Sign in attempts waiting for the next answer, by account.
     pub sign_ins: Mutex<HashMap<i64, SignIn>>,
+    /// Open connections, by account. Shared rather than owned, so a request
+    /// holds the connection and not the map.
+    pub connections: Mutex<HashMap<i64, Arc<Connection>>>,
 }
 
 impl AppState {
@@ -25,6 +30,7 @@ impl AppState {
             storage,
             vault: Mutex::new(None),
             sign_ins: Mutex::new(HashMap::new()),
+            connections: Mutex::new(HashMap::new()),
         }
     }
 

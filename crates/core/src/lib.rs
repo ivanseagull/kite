@@ -9,9 +9,12 @@ pub mod auth;
 pub mod client;
 pub mod connect;
 pub mod credentials;
+pub mod dialogs;
+pub mod messages;
 pub mod proxy;
 pub mod session;
 pub mod storage;
+pub mod telegram;
 pub mod vault;
 
 /// The version the app reports, taken from the crate manifest.

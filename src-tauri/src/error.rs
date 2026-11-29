@@ -5,6 +5,7 @@ use kite_core::auth::AuthError;
 use kite_core::connect::ConnectError;
 use kite_core::credentials::CredentialsError;
 use kite_core::storage::StorageError;
+use kite_core::telegram::TelegramError;
 use kite_core::vault::VaultError;
 use serde::ser::{Serialize, SerializeStruct, Serializer};
 
@@ -42,6 +43,10 @@ pub enum AppError {
     FloodWait(u32),
     #[error("this step does not come next")]
     OutOfOrder,
+    #[error("this account does not know chat {0}")]
+    UnknownChat(i64),
+    #[error("this account is not allowed to write there")]
+    NotAllowed,
     #[error("the label is empty")]
     EmptyLabel,
     #[error("{0} is not a phone number in international format")]
@@ -75,6 +80,8 @@ impl AppError {
             Self::NoAccount => "no_account",
             Self::FloodWait(_) => "flood_wait",
             Self::OutOfOrder => "out_of_order",
+            Self::UnknownChat(_) => "unknown_chat",
+            Self::NotAllowed => "not_allowed",
             Self::EmptyLabel => "empty_label",
             Self::BadPhone(_) => "bad_phone",
             Self::AlreadyInitialised => "already_initialised",
@@ -166,6 +173,17 @@ impl From<ConnectError> for AppError {
             ConnectError::NotSignedIn => Self::NotSignedIn,
             ConnectError::Account(error) => error.into(),
             other => Self::Internal(other.to_string()),
+        }
+    }
+}
+
+impl From<TelegramError> for AppError {
+    fn from(error: TelegramError) -> Self {
+        match error {
+            TelegramError::FloodWait(seconds) => Self::FloodWait(seconds),
+            TelegramError::UnknownChat(id) => Self::UnknownChat(id),
+            TelegramError::NotAllowed => Self::NotAllowed,
+            TelegramError::Telegram(said) => Self::Internal(said),
         }
     }
 }

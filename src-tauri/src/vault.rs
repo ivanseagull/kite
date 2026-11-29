@@ -53,6 +53,11 @@ pub async fn vault_lock(state: State<'_, AppState>) -> Result<(), AppError> {
         attempt.cancel().await;
     }
 
+    let open = std::mem::take(&mut *state.connections.lock().await);
+    for (_, connection) in open {
+        connection.disconnect();
+    }
+
     state.vault.lock().await.take();
     Ok(())
 }

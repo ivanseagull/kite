@@ -19,6 +19,8 @@ export type ErrorKind =
   | 'no_account'
   | 'flood_wait'
   | 'out_of_order'
+  | 'unknown_chat'
+  | 'not_allowed'
   | 'duplicate_label'
   | 'duplicate_phone'
   | 'empty_label'
@@ -46,6 +48,26 @@ export type NewAccount = {
 
 // What the sign in asks for next.
 export type Step = { step: 'code' } | { step: 'password'; hint: string | null } | { step: 'done' }
+
+export type ChatKind = 'user' | 'group' | 'channel' | 'community'
+
+export type Chat = {
+  id: number
+  kind: ChatKind
+  name: string
+  unread: number
+  pinned: boolean
+  lastMessage: { text: string; date: number; outgoing: boolean } | null
+}
+
+export type Message = {
+  id: number
+  text: string
+  date: number
+  outgoing: boolean
+  sender: string | null
+  media: string | null
+}
 
 export class ApiError extends Error {
   readonly kind: ErrorKind
@@ -97,4 +119,11 @@ export const api = {
   signInPassword: (id: number, password: string) =>
     call<Step>('sign_in_password', { id, password }),
   signInCancel: (id: number) => call<void>('sign_in_cancel', { id }),
+
+  chatList: (id: number, limit: number) => call<Chat[]>('chat_list', { id, limit }),
+  chatHistory: (id: number, chat: number, limit: number) =>
+    call<Message[]>('chat_history', { id, chat, limit }),
+  chatSend: (id: number, chat: number, text: string) =>
+    call<Message>('chat_send', { id, chat, text }),
+  accountDisconnect: (id: number) => call<void>('account_disconnect', { id }),
 }
