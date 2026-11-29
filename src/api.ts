@@ -10,6 +10,15 @@ export type ErrorKind =
   | 'bad_api_id'
   | 'bad_api_hash'
   | 'not_found'
+  | 'not_signed_in'
+  | 'invalid_code'
+  | 'code_expired'
+  | 'invalid_password'
+  | 'unknown_number'
+  | 'banned'
+  | 'no_account'
+  | 'flood_wait'
+  | 'out_of_order'
   | 'duplicate_label'
   | 'duplicate_phone'
   | 'empty_label'
@@ -34,6 +43,9 @@ export type NewAccount = {
   phone: string
   proxy: string | null
 }
+
+// What the sign in asks for next.
+export type Step = { step: 'code' } | { step: 'password'; hint: string | null } | { step: 'done' }
 
 export class ApiError extends Error {
   readonly kind: ErrorKind
@@ -76,6 +88,13 @@ export const api = {
   accountList: () => call<Account[]>('account_list'),
   accountAdd: (account: NewAccount) => call<Account>('account_add', { ...account }),
   accountRemove: (id: number) => call<void>('account_remove', { id }),
+  accountSignOut: (id: number) => call<void>('account_sign_out', { id }),
   accountSetProxy: (id: number, proxy: string | null) =>
     call<void>('account_set_proxy', { id, proxy }),
+
+  signInStart: (id: number) => call<Step>('sign_in_start', { id }),
+  signInCode: (id: number, code: string) => call<Step>('sign_in_code', { id, code }),
+  signInPassword: (id: number, password: string) =>
+    call<Step>('sign_in_password', { id, password }),
+  signInCancel: (id: number) => call<void>('sign_in_cancel', { id }),
 }
