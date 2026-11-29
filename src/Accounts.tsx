@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import AddAccount from './AddAccount'
+import SignIn from './SignIn'
 import { type Account, api, message } from './api'
 
 type Props = {
@@ -9,6 +10,7 @@ type Props = {
 
 export default function Accounts({ onLocked }: Props) {
   const [accounts, setAccounts] = useState<Account[] | null>(null)
+  const [signingIn, setSigningIn] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -18,10 +20,28 @@ export default function Accounts({ onLocked }: Props) {
       .catch((failure: unknown) => setError(message(failure)))
   }, [])
 
+  async function reload() {
+    try {
+      setAccounts(await api.accountList())
+    } catch (failure) {
+      setError(message(failure))
+    }
+  }
+
   async function remove(id: number) {
     try {
+      await api.signInCancel(id)
       await api.accountRemove(id)
       setAccounts((current) => current?.filter((account) => account.id !== id) ?? null)
+    } catch (failure) {
+      setError(message(failure))
+    }
+  }
+
+  async function signOut(id: number) {
+    try {
+      await api.accountSignOut(id)
+      await reload()
     } catch (failure) {
       setError(message(failure))
     }
@@ -53,15 +73,44 @@ export default function Accounts({ onLocked }: Props) {
         <ul className="accounts">
           {accounts.map((account) => (
             <li key={account.id}>
-              <span className="label">{account.label}</span>
-              <span className="muted">{account.phone}</span>
-              <span className={account.hasSession ? 'badge on' : 'badge'}>
-                {account.hasSession ? 'signed in' : 'not signed in'}
-              </span>
-              {account.proxy && <span className="muted proxy">{account.proxy}</span>}
-              <button type="button" className="quiet" onClick={() => remove(account.id)}>
-                Remove
-              </button>
+              <div className="row">
+                <span className="label">{account.label}</span>
+                <span className="muted">{account.phone}</span>
+                <span className={account.hasSession ? 'badge on' : 'badge'}>
+                  {account.hasSession ? 'signed in' : 'not signed in'}
+                </span>
+                {account.proxy && <span className="muted proxy">{account.proxy}</span>}
+
+                <span className="actions">
+                  {account.hasSession ? (
+                    <button type="button" className="quiet" onClick={() => signOut(account.id)}>
+                      Sign out
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={signingIn === account.id}
+                      onClick={() => setSigningIn(account.id)}
+                    >
+                      Sign in
+                    </button>
+                  )}
+                  <button type="button" className="quiet" onClick={() => remove(account.id)}>
+                    Remove
+                  </button>
+                </span>
+              </div>
+
+              {signingIn === account.id && (
+                <SignIn
+                  account={account}
+                  onDone={() => {
+                    setSigningIn(null)
+                    void reload()
+                  }}
+                  onCancel={() => setSigningIn(null)}
+                />
+              )}
             </li>
           ))}
         </ul>

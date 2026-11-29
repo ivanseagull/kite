@@ -35,6 +35,13 @@ pub async fn account_remove(state: State<'_, AppState>, id: i64) -> Result<(), A
     Ok(state.storage.accounts().remove(id).await?)
 }
 
+/// Forgets the session, which is what signing out comes down to.
+#[tauri::command]
+pub async fn account_sign_out(state: State<'_, AppState>, id: i64) -> Result<(), AppError> {
+    state.ensure_unlocked().await?;
+    Ok(state.storage.accounts().clear_session(id).await?)
+}
+
 #[tauri::command]
 pub async fn account_set_proxy(
     state: State<'_, AppState>,

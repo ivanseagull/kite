@@ -8,6 +8,7 @@
 use grammers_client::client::{LoginToken, PasswordToken, SignInError};
 use grammers_client::sender::RpcError;
 use grammers_client::{Client, InvocationError};
+use serde::Serialize;
 use zeroize::Zeroizing;
 
 use crate::client::Connection;
@@ -38,7 +39,8 @@ pub enum AuthError {
 }
 
 /// What the interface has to ask for next.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "step", rename_all = "snake_case")]
 pub enum Step {
     Code,
     /// The account has 2FA on. The hint is whatever the user wrote when they
@@ -134,6 +136,12 @@ impl SignIn {
         }
         let snapshot = self.connection.session().snapshot()?;
         Ok((self.connection, snapshot))
+    }
+
+    /// Gives up on this attempt and closes the connection behind it. Dropping
+    /// a sign in would leave the background task running instead.
+    pub async fn cancel(self) {
+        self.connection.close().await;
     }
 
     fn client(&self) -> &Client {

@@ -3,6 +3,9 @@
 //! The database is open for the whole session. The vault is not: it appears
 //! when a password unlocks it and goes away when the app locks again.
 
+use std::collections::HashMap;
+
+use kite_core::auth::SignIn;
 use kite_core::storage::Storage;
 use kite_core::vault::Vault;
 use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard};
@@ -12,6 +15,8 @@ use crate::error::AppError;
 pub struct AppState {
     pub storage: Storage,
     pub vault: Mutex<Option<Vault>>,
+    /// Sign in attempts waiting for the next answer, by account.
+    pub sign_ins: Mutex<HashMap<i64, SignIn>>,
 }
 
 impl AppState {
@@ -19,6 +24,7 @@ impl AppState {
         Self {
             storage,
             vault: Mutex::new(None),
+            sign_ins: Mutex::new(HashMap::new()),
         }
     }
 

@@ -1,6 +1,8 @@
 //! One error type for everything the interface can be told.
 
 use kite_core::accounts::AccountError;
+use kite_core::auth::AuthError;
+use kite_core::connect::ConnectError;
 use kite_core::credentials::CredentialsError;
 use kite_core::storage::StorageError;
 use kite_core::vault::VaultError;
@@ -22,6 +24,24 @@ pub enum AppError {
     BadApiId,
     #[error("the api_hash is not 32 hex characters")]
     BadApiHash,
+    #[error("this account has not signed in yet")]
+    NotSignedIn,
+    #[error("that code is not the one telegram sent")]
+    InvalidCode,
+    #[error("the code has expired, ask for a new one")]
+    CodeExpired,
+    #[error("that is not the password for this account")]
+    InvalidPassword,
+    #[error("telegram does not recognise this number")]
+    UnknownNumber,
+    #[error("this number is banned from telegram")]
+    Banned,
+    #[error("this number has no account yet, create one in an official client first")]
+    NoAccount,
+    #[error("too many attempts, wait {0} seconds")]
+    FloodWait(u32),
+    #[error("this step does not come next")]
+    OutOfOrder,
     #[error("the label is empty")]
     EmptyLabel,
     #[error("{0} is not a phone number in international format")]
@@ -46,6 +66,15 @@ impl AppError {
             Self::NoCredentials => "no_credentials",
             Self::BadApiId => "bad_api_id",
             Self::BadApiHash => "bad_api_hash",
+            Self::NotSignedIn => "not_signed_in",
+            Self::InvalidCode => "invalid_code",
+            Self::CodeExpired => "code_expired",
+            Self::InvalidPassword => "invalid_password",
+            Self::UnknownNumber => "unknown_number",
+            Self::Banned => "banned",
+            Self::NoAccount => "no_account",
+            Self::FloodWait(_) => "flood_wait",
+            Self::OutOfOrder => "out_of_order",
             Self::EmptyLabel => "empty_label",
             Self::BadPhone(_) => "bad_phone",
             Self::AlreadyInitialised => "already_initialised",
@@ -110,6 +139,32 @@ impl From<CredentialsError> for AppError {
             CredentialsError::BadApiHash => Self::BadApiHash,
             CredentialsError::Storage(error) => error.into(),
             CredentialsError::Vault(error) => error.into(),
+            other => Self::Internal(other.to_string()),
+        }
+    }
+}
+
+impl From<AuthError> for AppError {
+    fn from(error: AuthError) -> Self {
+        match error {
+            AuthError::InvalidCode => Self::InvalidCode,
+            AuthError::CodeExpired => Self::CodeExpired,
+            AuthError::InvalidPassword => Self::InvalidPassword,
+            AuthError::UnknownNumber => Self::UnknownNumber,
+            AuthError::Banned => Self::Banned,
+            AuthError::NoAccount => Self::NoAccount,
+            AuthError::FloodWait(seconds) => Self::FloodWait(seconds),
+            AuthError::OutOfOrder => Self::OutOfOrder,
+            other => Self::Internal(other.to_string()),
+        }
+    }
+}
+
+impl From<ConnectError> for AppError {
+    fn from(error: ConnectError) -> Self {
+        match error {
+            ConnectError::NotSignedIn => Self::NotSignedIn,
+            ConnectError::Account(error) => error.into(),
             other => Self::Internal(other.to_string()),
         }
     }

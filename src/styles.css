@@ -159,11 +159,32 @@ button.quiet {
 }
 
 .accounts li {
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.row {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 2px;
-  border-bottom: 1px solid var(--line);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.signin {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 320px;
+  margin: 10px 0 4px;
+}
+
+.signin p {
+  margin: 0;
 }
 
 .accounts .label {
@@ -172,10 +193,6 @@ button.quiet {
 
 .accounts .proxy {
   font-size: 12px;
-}
-
-.accounts button {
-  margin-left: auto;
 }
 
 .badge {

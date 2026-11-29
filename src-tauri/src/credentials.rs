@@ -4,7 +4,9 @@
 //! at my.telegram.org is for. The environment is read at compile time, so the
 //! hash never has to live in the repository.
 
+use kite_core::credentials::ApiCredentials;
 use tauri::State;
+use zeroize::Zeroizing;
 
 use crate::error::AppError;
 use crate::state::AppState;
@@ -35,6 +37,20 @@ pub async fn credentials_set(
         .credentials()
         .set(&vault, api_id, &api_hash)
         .await?)
+}
+
+/// The pair to connect with. A packaged build carries its own, and a self
+/// built one falls back to whatever was typed into the credentials screen.
+pub async fn resolve(state: &AppState) -> Result<ApiCredentials, AppError> {
+    if let Some((api_id, api_hash)) = built_in() {
+        return Ok(ApiCredentials {
+            api_id,
+            api_hash: Zeroizing::new(api_hash.to_owned()),
+        });
+    }
+
+    let vault = state.unlocked().await?;
+    Ok(state.storage.credentials().get(&vault).await?)
 }
 
 fn built_in() -> Option<(i32, &'static str)> {
