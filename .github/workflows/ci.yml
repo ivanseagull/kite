@@ -6,7 +6,7 @@ on:
   push:
     branches: [dev]
 
-# A newer push to the same branch makes the older run pointless.
+# Only the newest run on a branch is worth finishing.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -38,14 +38,14 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      # Windows checks files out with CRLF line endings, which every formatter flags.
+      # Checkout on Windows produces CRLF, which both formatters then object to.
       - name: Formatting
         if: runner.os == 'macOS'
         run: |
           npx prettier --check .
           cargo fmt --all --check
 
-      # Also type-checks, and leaves the dist folder the Tauri crate needs to compile.
+      # Produces dist/, which the Tauri crate compiles against, and type-checks on the way.
       - name: Build the UI
         run: npm run build
 
