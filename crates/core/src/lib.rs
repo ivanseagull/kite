@@ -14,6 +14,7 @@ pub mod messages;
 pub mod proxy;
 pub mod session;
 pub mod storage;
+pub mod tasks;
 pub mod telegram;
 pub mod vault;
 
