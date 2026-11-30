@@ -1,10 +1,12 @@
 //! One error type for everything the interface can be told.
 
 use kite_core::accounts::AccountError;
+use kite_core::actions::ActionError;
 use kite_core::auth::AuthError;
 use kite_core::connect::ConnectError;
 use kite_core::credentials::CredentialsError;
 use kite_core::storage::StorageError;
+use kite_core::tasks::TaskError;
 use kite_core::telegram::TelegramError;
 use kite_core::vault::VaultError;
 use serde::ser::{Serialize, SerializeStruct, Serializer};
@@ -43,6 +45,12 @@ pub enum AppError {
     FloodWait(u32),
     #[error("this step does not come next")]
     OutOfOrder,
+    #[error("there is no task with id {0}")]
+    NoTask(i64),
+    #[error("task {0} has already finished")]
+    TaskFinished(i64),
+    #[error("this is not an action kite knows")]
+    BadAction,
     #[error("this account does not know chat {0}")]
     UnknownChat(i64),
     #[error("telegram does not know {0}")]
@@ -82,6 +90,9 @@ impl AppError {
             Self::NoAccount => "no_account",
             Self::FloodWait(_) => "flood_wait",
             Self::OutOfOrder => "out_of_order",
+            Self::NoTask(_) => "no_task",
+            Self::TaskFinished(_) => "task_finished",
+            Self::BadAction => "bad_action",
             Self::UnknownChat(_) => "unknown_chat",
             Self::Unknown(_) => "unknown",
             Self::NotAllowed => "not_allowed",
@@ -189,5 +200,22 @@ impl From<TelegramError> for AppError {
             TelegramError::NotAllowed => Self::NotAllowed,
             TelegramError::Telegram(said) => Self::Internal(said),
         }
+    }
+}
+
+impl From<TaskError> for AppError {
+    fn from(error: TaskError) -> Self {
+        match error {
+            TaskError::NotFound(id) => Self::NoTask(id),
+            TaskError::Finished(id) => Self::TaskFinished(id),
+            TaskError::Storage(error) => error.into(),
+            other => Self::Internal(other.to_string()),
+        }
+    }
+}
+
+impl From<ActionError> for AppError {
+    fn from(_: ActionError) -> Self {
+        Self::BadAction
     }
 }
