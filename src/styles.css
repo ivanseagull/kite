@@ -203,9 +203,59 @@ button.quiet {
   font-size: 12px;
 }
 
-.badge.on {
+.badge.on,
+.badge.done {
   border-color: transparent;
   color: var(--good);
+}
+
+.badge.running {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.badge.failed {
+  border-color: transparent;
+  color: var(--bad);
+}
+
+.queue {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.queue input {
+  flex: 1;
+  min-width: 140px;
+}
+
+.queue .error {
+  flex-basis: 100%;
+}
+
+select {
+  font: inherit;
+  color: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--field);
+}
+
+.row .what {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.why {
+  margin: 4px 0 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .chats {
@@ -284,9 +334,17 @@ button.quiet {
 }
 
 .conversation h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   margin: 0;
   font-size: 16px;
   font-weight: 600;
+}
+
+.conversation h2 .muted {
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .history {

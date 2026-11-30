@@ -21,6 +21,9 @@ export type ErrorKind =
   | 'out_of_order'
   | 'unknown_chat'
   | 'not_allowed'
+  | 'no_task'
+  | 'task_finished'
+  | 'bad_action'
   | 'duplicate_label'
   | 'duplicate_phone'
   | 'empty_label'
@@ -67,6 +70,28 @@ export type Message = {
   outgoing: boolean
   sender: string | null
   media: string | null
+}
+
+// One thing a task can do. The shape is the payload the core stores.
+export type Action =
+  | { kind: 'set_name'; first: string; last: string | null }
+  | { kind: 'join_chat'; target: string }
+  | { kind: 'leave_chat'; chat: number }
+  | { kind: 'send_message'; chat: number; text: string }
+
+export type TaskState = 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
+
+export type Task = {
+  id: number
+  accountId: number
+  kind: string
+  payload: string
+  state: TaskState
+  attempts: number
+  runAfter: number
+  lastError: string | null
+  createdAt: number
+  updatedAt: number
 }
 
 export class ApiError extends Error {
@@ -126,4 +151,8 @@ export const api = {
   chatSend: (id: number, chat: number, text: string) =>
     call<Message>('chat_send', { id, chat, text }),
   accountDisconnect: (id: number) => call<void>('account_disconnect', { id }),
+
+  taskAdd: (id: number, action: Action) => call<Task>('task_add', { id, action }),
+  taskList: (id: number, limit: number) => call<Task[]>('task_list', { id, limit }),
+  taskCancel: (task: number) => call<void>('task_cancel', { task }),
 }

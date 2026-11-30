@@ -4,6 +4,7 @@ mod accounts;
 mod auth;
 mod chats;
 mod credentials;
+mod engine;
 mod error;
 mod state;
 mod vault;
@@ -24,6 +25,7 @@ pub fn run() {
             let path = database_path(app.handle())?;
             let storage = tauri::async_runtime::block_on(Storage::open(&path))?;
             app.manage(AppState::new(storage));
+            engine::spawn(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -47,6 +49,9 @@ pub fn run() {
             chats::chat_history,
             chats::chat_send,
             chats::account_disconnect,
+            engine::task_add,
+            engine::task_list,
+            engine::task_cancel,
         ])
         .run(tauri::generate_context!())
         .expect("the app failed to start");

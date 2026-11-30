@@ -8,6 +8,8 @@ use std::sync::Arc;
 
 use kite_core::auth::SignIn;
 use kite_core::client::Connection;
+use kite_core::limits::Limits;
+use kite_core::scheduler::Scheduler;
 use kite_core::storage::Storage;
 use kite_core::vault::Vault;
 use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard};
@@ -16,6 +18,7 @@ use crate::error::AppError;
 
 pub struct AppState {
     pub storage: Storage,
+    pub scheduler: Scheduler,
     pub vault: Mutex<Option<Vault>>,
     /// Sign in attempts waiting for the next answer, by account.
     pub sign_ins: Mutex<HashMap<i64, SignIn>>,
@@ -27,6 +30,7 @@ pub struct AppState {
 impl AppState {
     pub fn new(storage: Storage) -> Self {
         Self {
+            scheduler: Scheduler::new(storage.clone(), Limits::default()),
             storage,
             vault: Mutex::new(None),
             sign_ins: Mutex::new(HashMap::new()),

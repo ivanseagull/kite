@@ -64,7 +64,10 @@ pub async fn account_disconnect(state: State<'_, AppState>, id: i64) -> Result<(
 
 /// The open connection for this account, resumed from its stored session the
 /// first time it is asked for.
-async fn connection(state: &State<'_, AppState>, id: i64) -> Result<Arc<Connection>, AppError> {
+pub(crate) async fn connection(
+    state: &State<'_, AppState>,
+    id: i64,
+) -> Result<Arc<Connection>, AppError> {
     if let Some(connection) = state.connections.lock().await.get(&id) {
         return Ok(Arc::clone(connection));
     }

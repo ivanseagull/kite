@@ -12,6 +12,8 @@ pub enum TelegramError {
     FloodWait(u32),
     #[error("this account does not know chat {0}")]
     UnknownChat(i64),
+    #[error("telegram does not know {0}")]
+    Unknown(String),
     #[error("this account is not allowed to write there")]
     NotAllowed,
     #[error("telegram said: {0}")]

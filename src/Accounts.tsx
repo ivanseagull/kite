@@ -6,7 +6,7 @@ import { type Account, api, message } from './api'
 
 type Props = {
   onLocked: () => void
-  onOpen: (account: Account) => void
+  onOpen: (account: Account, screen: 'chats' | 'tasks') => void
 }
 
 export default function Accounts({ onLocked, onOpen }: Props) {
@@ -85,8 +85,11 @@ export default function Accounts({ onLocked, onOpen }: Props) {
                 <span className="actions">
                   {account.hasSession ? (
                     <>
-                      <button type="button" onClick={() => onOpen(account)}>
-                        Open
+                      <button type="button" onClick={() => onOpen(account, 'chats')}>
+                        Chats
+                      </button>
+                      <button type="button" onClick={() => onOpen(account, 'tasks')}>
+                        Tasks
                       </button>
                       <button type="button" className="quiet" onClick={() => signOut(account.id)}>
                         Sign out
