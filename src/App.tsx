@@ -3,13 +3,17 @@ import { useEffect, useState } from 'react'
 import Accounts from './Accounts'
 import Chats from './Chats'
 import Credentials from './Credentials'
+import Tasks from './Tasks'
 import Unlock from './Unlock'
 import { type Account, type VaultState, api } from './api'
+
+// An account is looked at one screen at a time.
+type Open = { account: Account; screen: 'chats' | 'tasks' }
 
 export default function App() {
   const [vault, setVault] = useState<VaultState | null>(null)
   const [credentials, setCredentials] = useState<boolean | null>(null)
-  const [open, setOpen] = useState<Account | null>(null)
+  const [open, setOpen] = useState<Open | null>(null)
 
   // The vault decides the whole screen: ask for a new password, ask for the
   // existing one, or go on to the accounts.
@@ -44,9 +48,15 @@ export default function App() {
   if (credentials === null) return <Starting />
   if (!credentials) return <Credentials onReady={() => setCredentials(true)} />
 
-  if (open) return <Chats account={open} onBack={() => setOpen(null)} />
+  if (open?.screen === 'chats') {
+    return <Chats account={open.account} onBack={() => setOpen(null)} />
+  }
 
-  return <Accounts onLocked={lock} onOpen={setOpen} />
+  if (open?.screen === 'tasks') {
+    return <Tasks account={open.account} onBack={() => setOpen(null)} />
+  }
+
+  return <Accounts onLocked={lock} onOpen={(account, screen) => setOpen({ account, screen })} />
 }
 
 function Starting() {

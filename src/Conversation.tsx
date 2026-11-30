@@ -40,7 +40,11 @@ export default function Conversation({ account, chat }: Props) {
 
   return (
     <section className="conversation">
-      <h2>{chat.name || 'Untitled'}</h2>
+      <h2>
+        {chat.name || 'Untitled'}
+        {/* The id is what a task is queued against, so it is worth showing. */}
+        <span className="muted">{chat.id}</span>
+      </h2>
 
       {error && <p className="error">{error}</p>}
 
