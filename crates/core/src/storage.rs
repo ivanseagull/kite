@@ -12,6 +12,7 @@ use sqlx::{Row, SqlitePool};
 
 use crate::accounts::Accounts;
 use crate::credentials::Credentials;
+use crate::tasks::Tasks;
 use crate::vault::{KdfParams, Vault, VaultError, VaultHeader};
 
 static MIGRATIONS: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
@@ -91,6 +92,10 @@ impl Storage {
 
     pub fn credentials(&self) -> Credentials<'_> {
         Credentials::new(self)
+    }
+
+    pub fn tasks(&self) -> Tasks<'_> {
+        Tasks::new(self)
     }
 
     /// Whether a master password has been set on this database.
