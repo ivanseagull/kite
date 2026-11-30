@@ -40,7 +40,9 @@ impl From<TelegramError> for Failure {
             },
             // Being banned from a chat or handed an identifier this account
             // never knew does not get better by waiting.
-            TelegramError::NotAllowed | TelegramError::UnknownChat(_) => Self {
+            TelegramError::NotAllowed
+            | TelegramError::UnknownChat(_)
+            | TelegramError::Unknown(_) => Self {
                 message,
                 flood_wait: None,
                 permanent: true,

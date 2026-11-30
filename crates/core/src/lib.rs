@@ -5,6 +5,7 @@
 //! is a thin layer that exposes this to the interface.
 
 pub mod accounts;
+pub mod actions;
 pub mod auth;
 pub mod client;
 pub mod connect;

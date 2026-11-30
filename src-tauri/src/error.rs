@@ -45,6 +45,8 @@ pub enum AppError {
     OutOfOrder,
     #[error("this account does not know chat {0}")]
     UnknownChat(i64),
+    #[error("telegram does not know {0}")]
+    Unknown(String),
     #[error("this account is not allowed to write there")]
     NotAllowed,
     #[error("the label is empty")]
@@ -81,6 +83,7 @@ impl AppError {
             Self::FloodWait(_) => "flood_wait",
             Self::OutOfOrder => "out_of_order",
             Self::UnknownChat(_) => "unknown_chat",
+            Self::Unknown(_) => "unknown",
             Self::NotAllowed => "not_allowed",
             Self::EmptyLabel => "empty_label",
             Self::BadPhone(_) => "bad_phone",
@@ -182,6 +185,7 @@ impl From<TelegramError> for AppError {
         match error {
             TelegramError::FloodWait(seconds) => Self::FloodWait(seconds),
             TelegramError::UnknownChat(id) => Self::UnknownChat(id),
+            TelegramError::Unknown(what) => Self::Unknown(what),
             TelegramError::NotAllowed => Self::NotAllowed,
             TelegramError::Telegram(said) => Self::Internal(said),
         }
