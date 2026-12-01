@@ -21,6 +21,9 @@ export type ErrorKind =
   | 'out_of_order'
   | 'unknown_chat'
   | 'not_allowed'
+  | 'no_group'
+  | 'duplicate_group'
+  | 'empty_group_name'
   | 'no_task'
   | 'task_finished'
   | 'bad_action'
@@ -39,6 +42,14 @@ export type Account = {
   phone: string
   proxy: string | null
   hasSession: boolean
+  createdAt: number
+  updatedAt: number
+}
+
+export type Group = {
+  id: number
+  name: string
+  accounts: number
   createdAt: number
   updatedAt: number
 }
@@ -138,6 +149,19 @@ export const api = {
   accountSignOut: (id: number) => call<void>('account_sign_out', { id }),
   accountSetProxy: (id: number, proxy: string | null) =>
     call<void>('account_set_proxy', { id, proxy }),
+
+  groupList: () => call<Group[]>('group_list'),
+  groupCreate: (name: string) => call<Group>('group_create', { name }),
+  groupRename: (id: number, name: string) => call<void>('group_rename', { id, name }),
+  groupRemove: (id: number) => call<void>('group_remove', { id }),
+  groupMembers: (id: number) => call<number[]>('group_members', { id }),
+  groupOfAccount: (accountId: number) => call<Group[]>('group_of_account', { accountId }),
+  groupAddAccount: (id: number, accountId: number) =>
+    call<void>('group_add_account', { id, accountId }),
+  groupRemoveAccount: (id: number, accountId: number) =>
+    call<void>('group_remove_account', { id, accountId }),
+  groupSetAccounts: (id: number, accountIds: number[]) =>
+    call<void>('group_set_accounts', { id, accountIds }),
 
   signInStart: (id: number) => call<Step>('sign_in_start', { id }),
   signInCode: (id: number, code: string) => call<Step>('sign_in_code', { id, code }),

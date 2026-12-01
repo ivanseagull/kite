@@ -11,6 +11,7 @@ pub mod client;
 pub mod connect;
 pub mod credentials;
 pub mod dialogs;
+pub mod groups;
 pub mod limits;
 pub mod messages;
 pub mod proxy;
