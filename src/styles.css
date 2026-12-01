@@ -2,6 +2,11 @@
   --bg: #ffffff;
   --fg: #111418;
   --muted: #6b7280;
+  --line: #e4e7eb;
+  --field: #ffffff;
+  --accent: #2563eb;
+  --bad: #c0392b;
+  --good: #15803d;
 
   color-scheme: light dark;
   font-family:
@@ -9,6 +14,7 @@
     -apple-system,
     'Segoe UI',
     sans-serif;
+  font-size: 14px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -16,6 +22,11 @@
     --bg: #0e1116;
     --fg: #e6e8eb;
     --muted: #8b939e;
+    --line: #232a33;
+    --field: #161b22;
+    --accent: #3b82f6;
+    --bad: #f87171;
+    --good: #4ade80;
   }
 }
 
@@ -29,32 +40,379 @@ body {
   color: var(--fg);
 }
 
-.shell {
+input,
+button {
+  font: inherit;
+  color: inherit;
+  border-radius: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: var(--field);
+}
+
+input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+input.wrong {
+  border-color: var(--bad);
+}
+
+button {
+  cursor: pointer;
+  border-color: transparent;
+  background: var(--accent);
+  color: #ffffff;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.quiet {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.error {
+  margin: 0;
+  color: var(--bad);
+}
+
+.gate {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
   align-items: center;
   justify-content: center;
   min-height: 100vh;
   padding: 16px;
-  text-align: center;
 }
 
-.shell h1 {
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 320px;
+}
+
+.card h1 {
   margin: 0;
-  font-size: 40px;
+  font-size: 28px;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
 
-.tagline {
+.card p {
   margin: 0;
-  color: var(--muted);
+  line-height: 1.45;
 }
 
-.version {
+.shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+.shell header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.shell h1 {
   margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.add {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.add button,
+.add .error {
+  grid-column: 1 / -1;
+}
+
+.accounts {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.accounts li {
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.signin {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 320px;
+  margin: 10px 0 4px;
+}
+
+.signin p {
+  margin: 0;
+}
+
+.accounts .label {
+  font-weight: 500;
+}
+
+.accounts .proxy {
+  font-size: 12px;
+}
+
+.badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
   color: var(--muted);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+
+.badge.on,
+.badge.done {
+  border-color: transparent;
+  color: var(--good);
+}
+
+.badge.running {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.badge.failed {
+  border-color: transparent;
+  color: var(--bad);
+}
+
+.queue {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.queue input {
+  flex: 1;
+  min-width: 140px;
+}
+
+.queue .error {
+  flex-basis: 100%;
+}
+
+select {
+  font: inherit;
+  color: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--field);
+}
+
+.row .what {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.why {
+  margin: 4px 0 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.chats {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding: 16px;
+  gap: 12px;
+}
+
+.chats header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 16px;
+  min-height: 0;
+  flex: 1;
+}
+
+.chatlist {
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-right: 1px solid var(--line);
+}
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px;
+  text-align: left;
+  background: transparent;
+  color: inherit;
+  border-radius: 6px;
+}
+
+.chat.current {
+  background: var(--field);
+}
+
+.chat .title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.chat .muted {
+  overflow: hidden;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.unread {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 11px;
+}
+
+.conversation {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.conversation h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.conversation h2 .muted {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.history {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-start;
+  gap: 8px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  flex: 1;
+}
+
+.history li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 70%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.history li.mine {
+  align-self: flex-end;
+  border-color: transparent;
+  background: var(--field);
+}
+
+.history .who {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.history .what {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.history .when {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.compose {
+  display: flex;
+  gap: 8px;
+}
+
+.compose input {
+  flex: 1;
+}
+
+.pin {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.attachment {
+  align-self: flex-start;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 11px;
 }
