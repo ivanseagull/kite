@@ -1,0 +1,153 @@
+name: Release
+
+# main holds releases. Whatever version src-tauri/Cargo.toml carries at the
+# merge is the version that gets built.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  # Needed to read the body of the pull request this commit came from.
+  pull-requests: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-latest
+            targets: aarch64-apple-darwin,x86_64-apple-darwin
+            # One bundle for both architectures. The .app survives only if asked for.
+            args: --target universal-apple-darwin --bundles app,dmg
+          - name: Windows
+            os: windows-latest
+            targets: ''
+            args: ''
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.targets }}
+
+      - uses: Swatinem/rust-cache@v2
+
+      - run: npm ci
+
+      - name: Read the version
+        id: v
+        shell: bash
+        run: echo "value=$(grep -m1 '^version = ' src-tauri/Cargo.toml | cut -d '"' -f 2)" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: npx tauri build ${{ matrix.args }}
+        env:
+          KITE_API_ID: ${{ secrets.KITE_API_ID }}
+          KITE_API_HASH: ${{ secrets.KITE_API_HASH }}
+          # Arranging the DMG window needs a desktop session, which a runner has not got.
+          TAURI_BUNDLER_DMG_IGNORE_CI: 'true'
+
+      - name: Name the macOS files
+        if: runner.os == 'macOS'
+        env:
+          V: ${{ steps.v.outputs.value }}
+        run: |
+          mkdir upload
+          bundle=target/universal-apple-darwin/release/bundle
+          cp "$bundle/dmg/Kite_${V}_universal.dmg" "upload/Kite-$V-macos.dmg"
+          # A plain zip loses the symlinks and the permission bits inside a .app.
+          ditto -c -k --keepParent "$bundle/macos/Kite.app" "upload/Kite-$V-macos.zip"
+
+      - name: Name the Windows files
+        if: runner.os == 'Windows'
+        env:
+          V: ${{ steps.v.outputs.value }}
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory upload | Out-Null
+          Copy-Item "target/release/bundle/nsis/Kite_${env:V}_x64-setup.exe" "upload/Kite-${env:V}-windows-setup.exe"
+          # Windows 10 and 11 already carry the WebView2 runtime, so the bare exe runs.
+          Copy-Item target/release/kite.exe upload/Kite.exe
+          Compress-Archive upload/Kite.exe "upload/Kite-${env:V}-windows-portable.zip"
+          Remove-Item upload/Kite.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: upload/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Read the version
+        id: v
+        run: echo "value=$(grep -m1 '^version = ' src-tauri/Cargo.toml | cut -d '"' -f 2)" >> "$GITHUB_OUTPUT"
+
+      # An existing tag, published or still a draft, means the version was not raised.
+      - name: Stop if the version is not new
+        env:
+          V: ${{ steps.v.outputs.value }}
+        run: |
+          if gh release view "v$V" >/dev/null 2>&1; then
+            echo "::error::v$V exists already. Raise it with npm run release:version, or delete the old draft."
+            exit 1
+          fi
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+
+      # Written outside the folder first, so it does not end up hashing itself.
+      - name: Add the checksums
+        run: |
+          cd files
+          sha256sum * > ../SHA256SUMS.txt
+          mv ../SHA256SUMS.txt .
+
+      - name: Write the notes
+        env:
+          V: ${{ steps.v.outputs.value }}
+        run: |
+          gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" --jq '.[0].body // ""' > notes.md
+          cat >> notes.md <<EOF
+
+          ## Download
+
+          - macOS 14+: \`Kite-$V-macos.dmg\`
+          - Windows 10/11: \`Kite-$V-windows-setup.exe\`, or \`-portable.zip\` to run without installing
+
+          Neither build is code signed. macOS: Privacy & Security, Open Anyway. Windows: More info, Run anyway.
+          EOF
+
+      # A draft. The tag is created only when someone publishes it.
+      - name: Draft the release
+        env:
+          V: ${{ steps.v.outputs.value }}
+        run: |
+          gh release create "v$V" files/* \
+            --draft \
+            --target "${{ github.sha }}" \
+            --title "Kite $V" \
+            --notes-file notes.md
