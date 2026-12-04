@@ -6,6 +6,7 @@ mod chats;
 mod credentials;
 mod engine;
 mod error;
+mod groups;
 mod state;
 mod vault;
 
@@ -39,6 +40,15 @@ pub fn run() {
             accounts::account_remove,
             accounts::account_sign_out,
             accounts::account_set_proxy,
+            groups::group_list,
+            groups::group_create,
+            groups::group_rename,
+            groups::group_remove,
+            groups::group_members,
+            groups::group_of_account,
+            groups::group_add_account,
+            groups::group_remove_account,
+            groups::group_set_accounts,
             credentials::credentials_ready,
             credentials::credentials_set,
             auth::sign_in_start,

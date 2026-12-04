@@ -12,6 +12,7 @@ use sqlx::{Row, SqlitePool};
 
 use crate::accounts::Accounts;
 use crate::credentials::Credentials;
+use crate::groups::Groups;
 use crate::tasks::Tasks;
 use crate::vault::{KdfParams, Vault, VaultError, VaultHeader};
 
@@ -92,6 +93,11 @@ impl Storage {
 
     pub fn credentials(&self) -> Credentials<'_> {
         Credentials::new(self)
+    }
+
+    /// The groups accounts are organised into.
+    pub fn groups(&self) -> Groups<'_> {
+        Groups::new(self)
     }
 
     pub fn tasks(&self) -> Tasks<'_> {

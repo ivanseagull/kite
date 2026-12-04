@@ -5,6 +5,7 @@ use kite_core::actions::ActionError;
 use kite_core::auth::AuthError;
 use kite_core::connect::ConnectError;
 use kite_core::credentials::CredentialsError;
+use kite_core::groups::GroupError;
 use kite_core::storage::StorageError;
 use kite_core::tasks::TaskError;
 use kite_core::telegram::TelegramError;
@@ -45,6 +46,12 @@ pub enum AppError {
     FloodWait(u32),
     #[error("this step does not come next")]
     OutOfOrder,
+    #[error("there is no group with id {0}")]
+    NoGroup(i64),
+    #[error("a group named {0} already exists")]
+    DuplicateGroup(String),
+    #[error("the group name is empty")]
+    EmptyGroupName,
     #[error("there is no task with id {0}")]
     NoTask(i64),
     #[error("task {0} has already finished")]
@@ -90,6 +97,9 @@ impl AppError {
             Self::NoAccount => "no_account",
             Self::FloodWait(_) => "flood_wait",
             Self::OutOfOrder => "out_of_order",
+            Self::NoGroup(_) => "no_group",
+            Self::DuplicateGroup(_) => "duplicate_group",
+            Self::EmptyGroupName => "empty_group_name",
             Self::NoTask(_) => "no_task",
             Self::TaskFinished(_) => "task_finished",
             Self::BadAction => "bad_action",
@@ -147,6 +157,19 @@ impl From<AccountError> for AppError {
             AccountError::BadPhone(phone) => Self::BadPhone(phone),
             AccountError::Storage(error) => error.into(),
             AccountError::Vault(error) => error.into(),
+            other => Self::Internal(other.to_string()),
+        }
+    }
+}
+
+impl From<GroupError> for AppError {
+    fn from(error: GroupError) -> Self {
+        match error {
+            GroupError::NotFound(id) => Self::NoGroup(id),
+            GroupError::DuplicateName(name) => Self::DuplicateGroup(name),
+            GroupError::EmptyName => Self::EmptyGroupName,
+            GroupError::NoSuchAccount(id) => Self::NotFound(id),
+            GroupError::Storage(error) => error.into(),
             other => Self::Internal(other.to_string()),
         }
     }

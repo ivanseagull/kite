@@ -2,24 +2,43 @@ import { useEffect, useState } from 'react'
 
 import AddAccount from './AddAccount'
 import SignIn from './SignIn'
-import { type Account, api, message } from './api'
+import { type Account, type Group, api, message } from './api'
 
 type Props = {
   onLocked: () => void
+  onGroups: () => void
   onOpen: (account: Account, screen: 'chats' | 'tasks') => void
 }
 
-export default function Accounts({ onLocked, onOpen }: Props) {
+export default function Accounts({ onLocked, onGroups, onOpen }: Props) {
   const [accounts, setAccounts] = useState<Account[] | null>(null)
+  const [groups, setGroups] = useState<Group[]>([])
+  const [filter, setFilter] = useState<number | null>(null)
+  const [members, setMembers] = useState<number[]>([])
   const [signingIn, setSigningIn] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    api
-      .accountList()
-      .then(setAccounts)
+    Promise.all([api.accountList(), api.groupList()])
+      .then(([accounts, groups]) => {
+        setAccounts(accounts)
+        setGroups(groups)
+      })
       .catch((failure: unknown) => setError(message(failure)))
   }, [])
+
+  // Filtering asks the group who is in it rather than keeping a copy that
+  // would go stale the moment the membership is edited.
+  useEffect(() => {
+    if (filter === null) return
+    api
+      .groupMembers(filter)
+      .then(setMembers)
+      .catch((failure: unknown) => setError(message(failure)))
+  }, [filter])
+
+  const shown =
+    filter === null ? accounts : (accounts?.filter((a) => members.includes(a.id)) ?? null)
 
   async function reload() {
     try {
@@ -57,6 +76,9 @@ export default function Accounts({ onLocked, onOpen }: Props) {
     <main className="shell">
       <header>
         <h1>Accounts</h1>
+        <button type="button" className="quiet" onClick={onGroups}>
+          Groups
+        </button>
         <button type="button" className="quiet" onClick={lock}>
           Lock
         </button>
@@ -66,13 +88,35 @@ export default function Accounts({ onLocked, onOpen }: Props) {
 
       <AddAccount onAdded={(account) => setAccounts((current) => [...(current ?? []), account])} />
 
-      {accounts === null ? (
+      {groups.length > 0 && (
+        <div className="filters">
+          <button
+            type="button"
+            className={filter === null ? 'chip on' : 'chip'}
+            onClick={() => setFilter(null)}
+          >
+            All
+          </button>
+          {groups.map((group) => (
+            <button
+              key={group.id}
+              type="button"
+              className={filter === group.id ? 'chip on' : 'chip'}
+              onClick={() => setFilter(group.id)}
+            >
+              {group.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {shown === null ? (
         <p className="muted">Loading</p>
-      ) : accounts.length === 0 ? (
-        <p className="muted">No accounts yet.</p>
+      ) : shown.length === 0 ? (
+        <p className="muted">{filter === null ? 'No accounts yet.' : 'Nothing in this group.'}</p>
       ) : (
         <ul className="accounts">
-          {accounts.map((account) => (
+          {shown.map((account) => (
             <li key={account.id}>
               <div className="row">
                 <span className="label">{account.label}</span>

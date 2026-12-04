@@ -416,3 +416,37 @@ select {
   color: var(--muted);
   font-size: 11px;
 }
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.chip.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.members {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 0 0 12px;
+}
+.members label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.members button {
+  align-self: flex-start;
+  margin-top: 4px;
+}
