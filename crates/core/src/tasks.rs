@@ -74,6 +74,8 @@ pub struct Task {
     pub state: TaskState,
     pub attempts: i64,
     pub run_after: i64,
+    /// The group order this came from, when it came from one.
+    pub batch_id: Option<i64>,
     pub last_error: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
@@ -127,6 +129,7 @@ impl<'a> Tasks<'a> {
             state: TaskState::Queued,
             attempts: 0,
             run_after: new.run_after.unwrap_or(at),
+            batch_id: None,
             last_error: None,
             created_at: at,
             updated_at: at,
@@ -136,7 +139,7 @@ impl<'a> Tasks<'a> {
     /// Newest first, because the interface shows what just happened.
     pub async fn list(&self, account_id: i64, limit: i64) -> Result<Vec<Task>, TaskError> {
         let rows = sqlx::query(
-            "SELECT id, account_id, kind, payload, state, attempts, run_after, last_error,
+            "SELECT id, account_id, kind, payload, state, attempts, run_after, batch_id, last_error,
                     created_at, updated_at
              FROM tasks
              WHERE account_id = ?
@@ -153,7 +156,7 @@ impl<'a> Tasks<'a> {
 
     pub async fn get(&self, id: i64) -> Result<Task, TaskError> {
         let row = sqlx::query(
-            "SELECT id, account_id, kind, payload, state, attempts, run_after, last_error,
+            "SELECT id, account_id, kind, payload, state, attempts, run_after, batch_id, last_error,
                     created_at, updated_at
              FROM tasks
              WHERE id = ?",
@@ -170,7 +173,7 @@ impl<'a> Tasks<'a> {
     /// lets the scheduler tell an empty queue from a queue that is waiting.
     pub async fn peek(&self, account_id: i64) -> Result<Option<Task>, TaskError> {
         let row = sqlx::query(
-            "SELECT id, account_id, kind, payload, state, attempts, run_after, last_error,
+            "SELECT id, account_id, kind, payload, state, attempts, run_after, batch_id, last_error,
                     created_at, updated_at
              FROM tasks
              WHERE account_id = ? AND state = 'queued'
@@ -217,7 +220,7 @@ impl<'a> Tasks<'a> {
                  ORDER BY run_after, id
                  LIMIT 1
              )
-             RETURNING id, account_id, kind, payload, state, attempts, run_after, last_error,
+             RETURNING id, account_id, kind, payload, state, attempts, run_after, batch_id, last_error,
                        created_at, updated_at",
         )
         .bind(at)
@@ -296,7 +299,7 @@ impl<'a> Tasks<'a> {
     }
 }
 
-fn read_task(row: &sqlx::sqlite::SqliteRow) -> Result<Task, TaskError> {
+pub(crate) fn read_task(row: &sqlx::sqlite::SqliteRow) -> Result<Task, TaskError> {
     Ok(Task {
         id: row.try_get("id")?,
         account_id: row.try_get("account_id")?,
@@ -305,6 +308,7 @@ fn read_task(row: &sqlx::sqlite::SqliteRow) -> Result<Task, TaskError> {
         state: TaskState::parse(row.try_get("state")?),
         attempts: row.try_get("attempts")?,
         run_after: row.try_get("run_after")?,
+        batch_id: row.try_get("batch_id")?,
         last_error: row.try_get("last_error")?,
         created_at: row.try_get("created_at")?,
         updated_at: row.try_get("updated_at")?,
