@@ -2,6 +2,7 @@
 
 mod accounts;
 mod auth;
+mod batches;
 mod chats;
 mod credentials;
 mod engine;
@@ -59,6 +60,11 @@ pub fn run() {
             chats::chat_history,
             chats::chat_send,
             chats::account_disconnect,
+            batches::batch_place,
+            batches::batch_list,
+            batches::batch_get,
+            batches::batch_tasks,
+            batches::batch_cancel,
             engine::task_add,
             engine::task_list,
             engine::task_cancel,
