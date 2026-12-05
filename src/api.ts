@@ -24,6 +24,8 @@ export type ErrorKind =
   | 'no_group'
   | 'duplicate_group'
   | 'empty_group_name'
+  | 'no_batch'
+  | 'empty_group'
   | 'no_task'
   | 'task_finished'
   | 'bad_action'
@@ -100,9 +102,34 @@ export type Task = {
   state: TaskState
   attempts: number
   runAfter: number
+  batchId: number | null
   lastError: string | null
   createdAt: number
   updatedAt: number
+}
+
+// Every task of a batch sits in exactly one of these, so they add up to the
+// total.
+export type Progress = {
+  total: number
+  queued: number
+  running: number
+  done: number
+  failed: number
+  cancelled: number
+}
+
+// One order placed against a group, and how its tasks are doing. The group id
+// is null once the group behind it has been deleted; the name is kept from
+// the moment the order was placed.
+export type Batch = {
+  id: number
+  groupId: number | null
+  groupName: string
+  kind: string
+  payload: string
+  createdAt: number
+  progress: Progress
 }
 
 export class ApiError extends Error {
@@ -175,6 +202,12 @@ export const api = {
   chatSend: (id: number, chat: number, text: string) =>
     call<Message>('chat_send', { id, chat, text }),
   accountDisconnect: (id: number) => call<void>('account_disconnect', { id }),
+
+  batchPlace: (groupId: number, action: Action) => call<Batch>('batch_place', { groupId, action }),
+  batchList: (limit: number) => call<Batch[]>('batch_list', { limit }),
+  batchGet: (id: number) => call<Batch>('batch_get', { id }),
+  batchTasks: (id: number) => call<Task[]>('batch_tasks', { id }),
+  batchCancel: (id: number) => call<number>('batch_cancel', { id }),
 
   taskAdd: (id: number, action: Action) => call<Task>('task_add', { id, action }),
   taskList: (id: number, limit: number) => call<Task[]>('task_list', { id, limit }),

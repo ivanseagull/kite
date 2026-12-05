@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 
-import { type Action, type Task, api, message } from './api'
+import { type Action, message } from './api'
 
 type Kind = Action['kind']
 
@@ -45,12 +45,43 @@ function build(kind: Kind, form: Form): Action | null {
   }
 }
 
-type Props = {
-  account: number
-  onAdded: (task: Task) => void
+// What a stored task is about, in one line. The payload is written by the
+// core, so a kind this build does not know is shown as it was stored.
+export function describe(payload: string): string {
+  let action: Action
+
+  try {
+    action = JSON.parse(payload) as Action
+  } catch {
+    return payload
+  }
+
+  switch (action.kind) {
+    case 'set_name':
+      return [action.first, action.last].filter(Boolean).join(' ')
+    case 'join_chat':
+      return action.target
+    case 'leave_chat':
+      return String(action.chat)
+    case 'send_message':
+      return `${action.chat}: ${action.text}`
+    default:
+      return payload
+  }
 }
 
-export default function AddTask({ account, onAdded }: Props) {
+type Props = {
+  // What the button says: the same action goes to one account or to a whole
+  // group, and only the caller knows which.
+  submit: string
+  onSubmit: (action: Action) => Promise<void>
+  // Controls that belong in front of the action, such as a group to aim at.
+  children?: ReactNode
+  // A reason of the caller's own to keep the button disabled.
+  ready?: boolean
+}
+
+export default function ActionForm({ submit, onSubmit, children, ready = true }: Props) {
   const [kind, setKind] = useState<Kind>('send_message')
   const [form, setForm] = useState(EMPTY)
   const [error, setError] = useState<string | null>(null)
@@ -62,7 +93,7 @@ export default function AddTask({ account, onAdded }: Props) {
 
   const action = build(kind, form)
 
-  async function submit(event: FormEvent) {
+  async function send(event: FormEvent) {
     event.preventDefault()
     if (action === null) return
 
@@ -70,9 +101,8 @@ export default function AddTask({ account, onAdded }: Props) {
     setError(null)
 
     try {
-      const task = await api.taskAdd(account, action)
+      await onSubmit(action)
       setForm(EMPTY)
-      onAdded(task)
     } catch (failure) {
       setError(message(failure))
     } finally {
@@ -81,7 +111,9 @@ export default function AddTask({ account, onAdded }: Props) {
   }
 
   return (
-    <form className="queue" onSubmit={submit}>
+    <form className="queue" onSubmit={send}>
+      {children}
+
       <select value={kind} onChange={(event) => setKind(event.target.value as Kind)}>
         {KINDS.map((choice) => (
           <option key={choice.kind} value={choice.kind}>
@@ -129,8 +161,8 @@ export default function AddTask({ account, onAdded }: Props) {
         </>
       )}
 
-      <button type="submit" disabled={busy || action === null}>
-        Queue
+      <button type="submit" disabled={busy || !ready || action === null}>
+        {submit}
       </button>
 
       {error && <p className="error">{error}</p>}

@@ -450,3 +450,29 @@ select {
   align-self: flex-start;
   margin-top: 4px;
 }
+
+/* How far a batch has got. The track is the work still queued, so an empty
+   bar means nothing has started rather than nothing is there. */
+.bar {
+  display: flex;
+  overflow: hidden;
+  height: 4px;
+  margin: 8px 0 0;
+  border-radius: 999px;
+  background: var(--line);
+}
+.bar span {
+  transition: width 0.2s ease;
+}
+.bar .done {
+  background: var(--good);
+}
+.bar .running {
+  background: var(--accent);
+}
+.bar .failed {
+  background: var(--bad);
+}
+.bar .cancelled {
+  background: var(--muted);
+}

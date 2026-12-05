@@ -7,10 +7,11 @@ import { type Account, type Group, api, message } from './api'
 type Props = {
   onLocked: () => void
   onGroups: () => void
+  onBatches: () => void
   onOpen: (account: Account, screen: 'chats' | 'tasks') => void
 }
 
-export default function Accounts({ onLocked, onGroups, onOpen }: Props) {
+export default function Accounts({ onLocked, onGroups, onBatches, onOpen }: Props) {
   const [accounts, setAccounts] = useState<Account[] | null>(null)
   const [groups, setGroups] = useState<Group[]>([])
   const [filter, setFilter] = useState<number | null>(null)
@@ -78,6 +79,9 @@ export default function Accounts({ onLocked, onGroups, onOpen }: Props) {
         <h1>Accounts</h1>
         <button type="button" className="quiet" onClick={onGroups}>
           Groups
+        </button>
+        <button type="button" className="quiet" onClick={onBatches}>
+          Batches
         </button>
         <button type="button" className="quiet" onClick={lock}>
           Lock
