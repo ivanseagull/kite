@@ -3,6 +3,7 @@
 use kite_core::accounts::AccountError;
 use kite_core::actions::ActionError;
 use kite_core::auth::AuthError;
+use kite_core::batches::BatchError;
 use kite_core::connect::ConnectError;
 use kite_core::credentials::CredentialsError;
 use kite_core::groups::GroupError;
@@ -52,6 +53,10 @@ pub enum AppError {
     DuplicateGroup(String),
     #[error("the group name is empty")]
     EmptyGroupName,
+    #[error("there is no batch with id {0}")]
+    NoBatch(i64),
+    #[error("group {0} has no accounts in it")]
+    EmptyGroup(i64),
     #[error("there is no task with id {0}")]
     NoTask(i64),
     #[error("task {0} has already finished")]
@@ -100,6 +105,8 @@ impl AppError {
             Self::NoGroup(_) => "no_group",
             Self::DuplicateGroup(_) => "duplicate_group",
             Self::EmptyGroupName => "empty_group_name",
+            Self::NoBatch(_) => "no_batch",
+            Self::EmptyGroup(_) => "empty_group",
             Self::NoTask(_) => "no_task",
             Self::TaskFinished(_) => "task_finished",
             Self::BadAction => "bad_action",
@@ -170,6 +177,22 @@ impl From<GroupError> for AppError {
             GroupError::EmptyName => Self::EmptyGroupName,
             GroupError::NoSuchAccount(id) => Self::NotFound(id),
             GroupError::Storage(error) => error.into(),
+            other => Self::Internal(other.to_string()),
+        }
+    }
+}
+
+impl From<BatchError> for AppError {
+    fn from(error: BatchError) -> Self {
+        match error {
+            BatchError::NotFound(id) => Self::NoBatch(id),
+            BatchError::EmptyGroup(id) => Self::EmptyGroup(id),
+            // The kind always comes from an [`Action`], so an empty one means
+            // the action itself was not one.
+            BatchError::EmptyKind => Self::BadAction,
+            BatchError::Group(error) => error.into(),
+            BatchError::Task(error) => error.into(),
+            BatchError::Storage(error) => error.into(),
             other => Self::Internal(other.to_string()),
         }
     }

@@ -1,35 +1,10 @@
 import { useEffect, useState } from 'react'
 
-import AddTask from './AddTask'
-import { type Account, type Action, type Task, api, message } from './api'
+import ActionForm, { describe } from './ActionForm'
+import { type Account, type Task, api, message } from './api'
 
 const TASKS = 50
 const REFRESH = 2000
-
-// What the task is about, in one line. The payload is written by the core, so
-// a kind this build does not know is shown as it was stored.
-function describe(task: Task): string {
-  let action: Action
-
-  try {
-    action = JSON.parse(task.payload) as Action
-  } catch {
-    return task.payload
-  }
-
-  switch (action.kind) {
-    case 'set_name':
-      return [action.first, action.last].filter(Boolean).join(' ')
-    case 'join_chat':
-      return action.target
-    case 'leave_chat':
-      return String(action.chat)
-    case 'send_message':
-      return `${action.chat}: ${action.text}`
-    default:
-      return task.payload
-  }
-}
 
 type Props = {
   account: Account
@@ -84,9 +59,12 @@ export default function Tasks({ account, onBack }: Props) {
 
       {error && <p className="error">{error}</p>}
 
-      <AddTask
-        account={account.id}
-        onAdded={(task) => setTasks((current) => [task, ...(current ?? [])])}
+      <ActionForm
+        submit="Queue"
+        onSubmit={async (action) => {
+          const task = await api.taskAdd(account.id, action)
+          setTasks((current) => [task, ...(current ?? [])])
+        }}
       />
 
       {tasks === null ? (
@@ -100,7 +78,7 @@ export default function Tasks({ account, onBack }: Props) {
               <div className="row">
                 <span className={`badge ${task.state}`}>{task.state}</span>
                 <span className="label">{task.kind.replace('_', ' ')}</span>
-                <span className="muted what">{describe(task)}</span>
+                <span className="muted what">{describe(task.payload)}</span>
 
                 <span className="actions">
                   {task.attempts > 1 && <span className="muted">{task.attempts} tries</span>}

@@ -74,6 +74,8 @@ pub struct Task {
     pub state: TaskState,
     pub attempts: i64,
     pub run_after: i64,
+    /// The group order this came from, when it came from one.
+    pub batch_id: Option<i64>,
     pub last_error: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
@@ -127,6 +129,7 @@ impl<'a> Tasks<'a> {
             state: TaskState::Queued,
             attempts: 0,
             run_after: new.run_after.unwrap_or(at),
+            batch_id: None,
             last_error: None,
             created_at: at,
             updated_at: at,
@@ -136,7 +139,7 @@ impl<'a> Tasks<'a> {
     /// Newest first, because the interface shows what just happened.
     pub async fn list(&self, account_id: i64, limit: i64) -> Result<Vec<Task>, TaskError> {
         let rows = sqlx::query(
-            "SELECT id, account_id, kind, payload, state, attempts, run_after, last_error,
+            "SELECT id, account_id, kind, payload, state, attempts, run_after, batch_id, last_error,
                     created_at, updated_at
              FROM tasks
              WHERE account_id = ?
@@ -153,7 +156,7 @@ impl<'a> Tasks<'a> {
 
     pub async fn get(&self, id: i64) -> Result<Task, TaskError> {
         let row = sqlx::query(
-            "SELECT id, account_id, kind, payload, state, attempts, run_after, last_error,
+            "SELECT id, account_id, kind, payload, state, attempts, run_after, batch_id, last_error,
                     created_at, updated_at
              FROM tasks
              WHERE id = ?",
@@ -170,7 +173,7 @@ impl<'a> Tasks<'a> {
     /// lets the scheduler tell an empty queue from a queue that is waiting.
     pub async fn peek(&self, account_id: i64) -> Result<Option<Task>, TaskError> {
         let row = sqlx::query(
-            "SELECT id, account_id, kind, payload, state, attempts, run_after, last_error,
+            "SELECT id, account_id, kind, payload, state, attempts, run_after, batch_id, last_error,
                     created_at, updated_at
              FROM tasks
              WHERE account_id = ? AND state = 'queued'
@@ -217,7 +220,7 @@ impl<'a> Tasks<'a> {
                  ORDER BY run_after, id
                  LIMIT 1
              )
-             RETURNING id, account_id, kind, payload, state, attempts, run_after, last_error,
+             RETURNING id, account_id, kind, payload, state, attempts, run_after, batch_id, last_error,
                        created_at, updated_at",
         )
         .bind(at)
@@ -233,7 +236,9 @@ impl<'a> Tasks<'a> {
         self.settle(id, TaskState::Done, None, None, at).await
     }
 
-    /// Gives up on the task and records why.
+    /// Gives up on the task and records why. A task cancelled while it was
+    /// running is already settled, so this reports [`TaskError::Finished`]
+    /// rather than quietly reviving it.
     pub async fn fail(&self, id: i64, error: &str, at: i64) -> Result<(), TaskError> {
         self.settle(id, TaskState::Failed, Some(error), None, at)
             .await
@@ -253,14 +258,10 @@ impl<'a> Tasks<'a> {
             .await
     }
 
-    /// Only touches a task that has not finished, so cancelling twice, or
-    /// cancelling something already done, says what happened.
+    /// Cancelling twice, or cancelling something already done, says what
+    /// happened. The guard lives in `settle`, which every ending goes
+    /// through.
     pub async fn cancel(&self, id: i64, at: i64) -> Result<(), TaskError> {
-        let task = self.get(id).await?;
-        if !task.state.open() {
-            return Err(TaskError::Finished(id));
-        }
-
         self.settle(id, TaskState::Cancelled, None, None, at).await
     }
 
@@ -278,7 +279,7 @@ impl<'a> Tasks<'a> {
                  last_error = ?,
                  run_after = COALESCE(?, run_after),
                  updated_at = ?
-             WHERE id = ?",
+             WHERE id = ? AND state IN ('queued', 'running')",
         )
         .bind(state.as_str())
         .bind(error)
@@ -290,13 +291,22 @@ impl<'a> Tasks<'a> {
         .rows_affected();
 
         match updated {
-            0 => Err(TaskError::NotFound(id)),
+            0 => Err(self.refuse(id).await),
             _ => Ok(()),
+        }
+    }
+
+    /// Nothing changed, so say which of the two reasons it was: the task is
+    /// gone, or it ended while this caller was holding it.
+    async fn refuse(&self, id: i64) -> TaskError {
+        match self.get(id).await {
+            Ok(_) => TaskError::Finished(id),
+            Err(error) => error,
         }
     }
 }
 
-fn read_task(row: &sqlx::sqlite::SqliteRow) -> Result<Task, TaskError> {
+pub(crate) fn read_task(row: &sqlx::sqlite::SqliteRow) -> Result<Task, TaskError> {
     Ok(Task {
         id: row.try_get("id")?,
         account_id: row.try_get("account_id")?,
@@ -305,6 +315,7 @@ fn read_task(row: &sqlx::sqlite::SqliteRow) -> Result<Task, TaskError> {
         state: TaskState::parse(row.try_get("state")?),
         attempts: row.try_get("attempts")?,
         run_after: row.try_get("run_after")?,
+        batch_id: row.try_get("batch_id")?,
         last_error: row.try_get("last_error")?,
         created_at: row.try_get("created_at")?,
         updated_at: row.try_get("updated_at")?,
@@ -488,6 +499,30 @@ mod tests {
             tasks.cancel(added.id, now()).await,
             Err(TaskError::Finished(_))
         ));
+    }
+
+    #[tokio::test]
+    async fn a_task_cancelled_while_it_ran_is_not_revived() {
+        let (storage, account) = fixture().await;
+        let tasks = storage.tasks();
+        let added = tasks.add(task(account, "rename"), now()).await.unwrap();
+        tasks.claim(account, now()).await.unwrap();
+
+        tasks.cancel(added.id, now()).await.unwrap();
+
+        // Whatever the runner comes back with, it is too late.
+        assert!(matches!(
+            tasks.succeed(added.id, now()).await,
+            Err(TaskError::Finished(_))
+        ));
+        assert!(matches!(
+            tasks.retry(added.id, now() + 30, "flood wait", now()).await,
+            Err(TaskError::Finished(_))
+        ));
+        assert_eq!(
+            tasks.get(added.id).await.unwrap().state,
+            TaskState::Cancelled
+        );
     }
 
     #[tokio::test]

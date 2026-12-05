@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import Accounts from './Accounts'
+import Batches from './Batches'
 import Chats from './Chats'
 import Credentials from './Credentials'
 import Groups from './Groups'
@@ -16,6 +17,7 @@ export default function App() {
   const [credentials, setCredentials] = useState<boolean | null>(null)
   const [open, setOpen] = useState<Open | null>(null)
   const [groups, setGroups] = useState(false)
+  const [batches, setBatches] = useState(false)
 
   // The vault decides the whole screen: ask for a new password, ask for the
   // existing one, or go on to the accounts.
@@ -40,6 +42,7 @@ export default function App() {
     setCredentials(null)
     setOpen(null)
     setGroups(false)
+    setBatches(false)
   }
 
   if (vault === null) return <Starting />
@@ -52,6 +55,7 @@ export default function App() {
   if (!credentials) return <Credentials onReady={() => setCredentials(true)} />
 
   if (groups) return <Groups onBack={() => setGroups(false)} />
+  if (batches) return <Batches onBack={() => setBatches(false)} />
 
   if (open?.screen === 'chats') {
     return <Chats account={open.account} onBack={() => setOpen(null)} />
@@ -65,6 +69,7 @@ export default function App() {
     <Accounts
       onLocked={lock}
       onGroups={() => setGroups(true)}
+      onBatches={() => setBatches(true)}
       onOpen={(account, screen) => setOpen({ account, screen })}
     />
   )

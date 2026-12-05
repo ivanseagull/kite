@@ -11,6 +11,7 @@ use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, S
 use sqlx::{Row, SqlitePool};
 
 use crate::accounts::Accounts;
+use crate::batches::Batches;
 use crate::credentials::Credentials;
 use crate::groups::Groups;
 use crate::tasks::Tasks;
@@ -89,6 +90,11 @@ impl Storage {
     /// The accounts table, as something you can query.
     pub fn accounts(&self) -> Accounts<'_> {
         Accounts::new(self)
+    }
+
+    /// Orders placed against a whole group.
+    pub fn batches(&self) -> Batches<'_> {
+        Batches::new(self)
     }
 
     pub fn credentials(&self) -> Credentials<'_> {

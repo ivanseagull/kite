@@ -7,6 +7,7 @@
 pub mod accounts;
 pub mod actions;
 pub mod auth;
+pub mod batches;
 pub mod client;
 pub mod connect;
 pub mod credentials;
