@@ -288,7 +288,7 @@ fn read_batch(row: &sqlx::sqlite::SqliteRow) -> Result<Batch, BatchError> {
 mod tests {
     use super::*;
     use crate::accounts::NewAccount;
-    use crate::tasks::{TaskState, now};
+    use crate::tasks::{TaskError, TaskState, now};
 
     /// A group with `count` accounts in it, and the account ids.
     async fn fixture(count: usize) -> (Storage, i64, Vec<i64>) {
@@ -492,6 +492,35 @@ mod tests {
         assert_eq!(progress.done, 1);
         assert_eq!(progress.cancelled, 2);
         assert!(progress.finished());
+    }
+
+    #[tokio::test]
+    async fn stopping_a_batch_reaches_a_task_already_in_the_air() {
+        let (storage, group, _) = fixture(2).await;
+        let batch = storage.batches().place(order(group), now()).await.unwrap();
+        let tasks = storage.batches().tasks(batch.id).await.unwrap();
+        storage
+            .tasks()
+            .claim(tasks[0].account_id, now())
+            .await
+            .unwrap();
+
+        storage.batches().cancel(batch.id, now()).await.unwrap();
+
+        assert!(matches!(
+            storage.tasks().succeed(tasks[0].id, now()).await,
+            Err(TaskError::Finished(_))
+        ));
+        assert_eq!(
+            storage
+                .batches()
+                .get(batch.id)
+                .await
+                .unwrap()
+                .progress
+                .cancelled,
+            2
+        );
     }
 
     #[tokio::test]

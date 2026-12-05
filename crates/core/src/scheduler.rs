@@ -74,6 +74,9 @@ pub enum Tick {
         at: i64,
     },
     Failed(i64),
+    /// It was cancelled while it ran. Whatever it did reached Telegram all
+    /// the same; what did not happen is the second attempt.
+    Cancelled(i64),
 }
 
 pub struct Scheduler {
@@ -123,10 +126,11 @@ impl Scheduler {
         };
 
         match runner.run(&task).await {
-            Ok(()) => {
-                tasks.succeed(task.id, now).await?;
-                Ok(Tick::Done(task.id))
-            }
+            Ok(()) => outcome(
+                tasks.succeed(task.id, now).await,
+                Tick::Done(task.id),
+                task.id,
+            ),
             Err(failure) => self.settle(&task, failure, now).await,
         }
     }
@@ -147,15 +151,30 @@ impl Scheduler {
         };
 
         match verdict {
-            Verdict::Retry(at) => {
-                tasks.retry(task.id, at, &failure.message, now).await?;
-                Ok(Tick::Retrying { task: task.id, at })
-            }
-            Verdict::GiveUp => {
-                tasks.fail(task.id, &failure.message, now).await?;
-                Ok(Tick::Failed(task.id))
-            }
+            Verdict::Retry(at) => outcome(
+                tasks.retry(task.id, at, &failure.message, now).await,
+                Tick::Retrying { task: task.id, at },
+                task.id,
+            ),
+            Verdict::GiveUp => outcome(
+                tasks.fail(task.id, &failure.message, now).await,
+                Tick::Failed(task.id),
+                task.id,
+            ),
         }
+    }
+}
+
+/// Reading back what the queue did with the result.
+///
+/// The claim and the write are not one moment, and in between the task may
+/// have been cancelled, on its own or with the rest of its batch. That is an
+/// outcome of the pass, not a failure of it.
+fn outcome(wrote: Result<(), TaskError>, done: Tick, id: i64) -> Result<Tick, SchedulerError> {
+    match wrote {
+        Ok(()) => Ok(done),
+        Err(TaskError::Finished(_)) => Ok(Tick::Cancelled(id)),
+        Err(error) => Err(error.into()),
     }
 }
 
@@ -435,5 +454,59 @@ mod tests {
 
         assert_eq!(tick, Tick::Waiting(NOW + 3600));
         assert_eq!(runner.seen().len(), 3);
+    }
+
+    /// Stops the task it is handed before answering, the way the app does
+    /// when someone cancels a batch that has already started running.
+    struct Interrupted {
+        storage: Storage,
+        answer: Result<(), Failure>,
+    }
+
+    impl Runner for Interrupted {
+        async fn run(&self, task: &Task) -> Result<(), Failure> {
+            self.storage.tasks().cancel(task.id, NOW).await.unwrap();
+            self.answer.clone()
+        }
+    }
+
+    #[tokio::test]
+    async fn a_task_cancelled_while_it_ran_is_reported_as_cancelled() {
+        let (scheduler, storage, account) = fixture().await;
+        let task = queue(&storage, account, None).await;
+        let runner = Interrupted {
+            storage: storage.clone(),
+            answer: Ok(()),
+        };
+
+        let tick = scheduler.tick(account, &runner, NOW, 0.0).await.unwrap();
+
+        assert_eq!(tick, Tick::Cancelled(task));
+        assert_eq!(
+            storage.tasks().get(task).await.unwrap().state,
+            TaskState::Cancelled
+        );
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_task_is_not_put_back_for_another_attempt() {
+        let (scheduler, storage, account) = fixture().await;
+        let task = queue(&storage, account, None).await;
+        let runner = Interrupted {
+            storage: storage.clone(),
+            answer: Err(Failure {
+                message: "flood wait".to_owned(),
+                flood_wait: Some(30),
+                permanent: false,
+            }),
+        };
+
+        let tick = scheduler.tick(account, &runner, NOW, 0.0).await.unwrap();
+
+        assert_eq!(tick, Tick::Cancelled(task));
+        assert_eq!(
+            storage.tasks().get(task).await.unwrap().state,
+            TaskState::Cancelled
+        );
     }
 }
